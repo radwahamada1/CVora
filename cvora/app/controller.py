@@ -133,12 +133,11 @@ class Controller(QObject):
         return self.submit_job(posting, msg.trigger)
 
     def submit_job(self, posting: JobPosting, trigger: str) -> dict:
-        """Thread-safe entry point for the bridge and the manual-entry dialog."""
-        job_id, is_new = self.store.upsert_job(posting)
-        self.current_job_id = job_id
-        self.store.set_setting("current_job_id", job_id)
-        self.job_captured.emit(job_id, trigger)
-        self.jobs_changed.emit()
+        """Thread-safe entry point for the bridge and the manual-entry dialog.
+
+        Privacy: a job the user only viewed is never stored. It is saved to
+        history only once CVora actually makes a resume for it."""
+        job_id = posting.id
         mode = self.setting("generate_on")   # apply | open | manual
         if trigger == "manual":
             should_run = True                 # the user explicitly asked
@@ -149,7 +148,12 @@ class Controller(QObject):
         if not should_run:
             if not self.busy:
                 self._set_state("job_detected", posting.title or "Job detected")
-            return {"ok": True, "action": "saved", "job_id": job_id}
+            return {"ok": True, "action": "noted", "job_id": job_id}
+        self.store.upsert_job(posting)
+        self.current_job_id = job_id
+        self.store.set_setting("current_job_id", job_id)
+        self.job_captured.emit(job_id, trigger)
+        self.jobs_changed.emit()
         if self.busy:
             return {"ok": True, "action": "busy", "message": "CVora is finishing another resume"}
         if trigger != "manual":
