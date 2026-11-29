@@ -1,0 +1,33 @@
+<html><head><title>Senior Data Engineer | Fabrikam | LinkedIn</title></head><body>
+<div class="jobs-unified-top-card"><h1 class="t-24 job-details-jobs-unified-top-card__job-title">Senior Data Engineer</h1>
+<div class="job-details-jobs-unified-top-card__company-name"><a href="#">Fabrikam</a></div>
+<div class="job-details-jobs-unified-top-card__primary-description-container"><span>Toronto, ON (Hybrid)</span></div>
+<button class="jobs-apply-button artdeco-button" aria-label="Apply to Senior Data Engineer at Fabrikam"><span>Apply</span></button></div>
+<div id="job-details" class="jobs-description__content"><div class="jobs-box__html-content">
+<p>Fabrikam is hiring a Senior Data Engineer to scale our analytics platform.</p>
+<p><strong>What you'll do</strong></p>
+<ul><li>Design and run batch and streaming pipelines.</li><li>Partner with analysts on data models.</li></ul>
+<p><strong>Requirements</strong></p>
+<ul><li>5+ years of experience in data engineering.</li>
+<li>Strong Python and SQL.</li>
+<li>Experience orchestrating workflows with Airflow.</li>
+<li>Hands-on with Kubernetes and Docker.</li>
+<li>Experience with Snowflake or BigQuery.</li>
+<li>Bachelor's degree in Computer Science or related field.</li></ul>
+<p><strong>Nice to have</strong></p>
+<ul><li>Kafka streaming experience.</li><li>AWS certification.</li><li>Experience with dbt.</li></ul>
+<p>Benefits</p><ul><li>Health insurance</li></ul>
+</div></div>
+<button id="next" onclick="nextJob()">Next job</button>
+<script>
+function nextJob(){
+  history.pushState({}, "", "/jobs/view/platform-engineer-at-contoso-3901234999/");
+  setTimeout(function(){
+    document.querySelector("h1").textContent = "Platform Engineer";
+    document.querySelector(".job-details-jobs-unified-top-card__company-name a").textContent = "Contoso";
+    document.querySelector(".jobs-box__html-content").innerHTML =
+      "<p><strong>Requirements</strong></p><ul><li>3+ years with Go and Kubernetes.</li><li>Terraform and AWS experience.</li>" +
+      "<li>Strong Linux troubleshooting skills and on-call experience.</li><li>Experience with Prometheus and Grafana dashboards.</li></ul>";
+  }, 400);
+}
+</script></body></html>

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CVora</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <svg width="22" height="22" viewBox="0 0 100 100" aria-hidden="true">
+      <path d="M55.36 31.96A21 21 0 1 0 53.37 69.97" stroke="#F4F3EF" stroke-width="10" fill="none" stroke-linecap="round"/>
+      <path d="M53.37 69.97L75.17 28.33" stroke="#8B7CF7" stroke-width="10" fill="none" stroke-linecap="round"/>
+    </svg>
+    <span class="word">CVora</span>
+    <span id="dot" class="dot" title="Connection"></span>
+  </header>
+
+  <section id="status" class="status" aria-live="polite">Checking the CVora app…</section>
+
+  <section id="pairing" hidden>
+    <label for="code">Pairing code</label>
+    <p class="hint">Copy it from CVora › Settings › Browser extension.</p>
+    <div class="row">
+      <input id="code" autocomplete="off" spellcheck="false" placeholder="Paste the code">
+      <button id="connect" class="primary">Connect</button>
+    </div>
+    <p id="pairError" class="error" hidden></p>
+  </section>
+
+  <section id="page" hidden>
+    <p id="site" class="site"></p>
+    <button id="scan" class="primary wide">Scan this page</button>
+    <p class="hint">Sends the job on this page to CVora and makes a tailored resume. CVora never applies for you.</p>
+  </section>
+
+  <footer>
+    <button id="unpair" class="link" hidden>Forget pairing code</button>
+  </footer>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS ai_usage (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TE
 class Store:
     def __init__(self, path: Path | None = None):
         self.path = Path(path or paths.db_path())
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
         with self._conn() as c:
             c.executescript(SCHEMA)
