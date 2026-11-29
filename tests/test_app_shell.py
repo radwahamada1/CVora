@@ -54,6 +54,12 @@ def test_running_app_single_instance_hotkey_and_cancel(qapp, store, profile, mon
     from PySide6.QtCore import QTimer
     from PySide6.QtNetwork import QLocalSocket
     import cvora.app.main as m
+    import getpass
+    probe = QLocalSocket()
+    probe.connectToServer(f"CVora-{getpass.getuser()}")
+    if probe.waitForConnected(300):
+        probe.abort()
+        pytest.skip("CVora is running: it holds the single-instance lock and Ctrl+Alt+C")
     store.save_profile(profile)
     store.set_setting("orb_pos", {"x": 200, "y": 200})
     a = m.App.__new__(m.App)                 # reuse the session QApplication instead of creating one
