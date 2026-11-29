@@ -22,7 +22,7 @@ STATE_TEXT = {
 }
 ANIMATED = {"extracting", "analyzing", "generating", "compiling"}
 ONE_SHOT = {"job_detected": 0.9, "apply_detected": 0.45, "ready": 1.1, "error": 0.6}
-SIZES = {"small": 30, "medium": 38, "large": 48}
+SIZES = {"small": 22, "medium": 28, "large": 36}
 BREATH_IDLE_S = 4.6      # one slow breath while waiting
 BREATH_BUSY_S = 2.2      # quicker while working
 GLOW_FPS_MS = 66         # check ~15 times a second; repaint only when the cached frame changes
@@ -270,6 +270,7 @@ class Orb(QWidget):
         accent, mint, coral, faint = QColor(C["accent"]), QColor(C["success"]), QColor(C["danger"]), QColor(C["border"])
 
         def ring(color, width=2.0):
+            width = max(1.0, width * min(1.0, self._px / 38))
             p.setPen(QPen(color, width, Qt.SolidLine, Qt.RoundCap))
             p.setBrush(Qt.NoBrush)
 
@@ -286,14 +287,15 @@ class Orb(QWidget):
             # neon tube: soft outer bloom, saturated tube, hot near-white core
             gc = self._glow_color()
             p.setBrush(Qt.NoBrush)
-            for width, a in ((8.0, 0.22), (4.5, 0.5), (2.6, 0.9)):
+            k = max(0.55, self._px / 38)
+            for width, a in ((8.0 * k, 0.22), (4.5 * k, 0.5), (2.6 * k, 0.9)):
                 c = QColor(gc)
                 c.setAlphaF(min(1.0, a * glow))
                 p.setPen(QPen(c, width))
                 p.drawEllipse(rect)
             core = QColor(gc).lighter(165)
             core.setAlphaF(min(1.0, 0.6 + 0.4 * glow))
-            p.setPen(QPen(core, 1.2))
+            p.setPen(QPen(core, max(0.8, 1.2 * k)))
             p.drawEllipse(rect)
         if st in ("idle", "paused"):
             if not glow:
@@ -305,7 +307,8 @@ class Orb(QWidget):
             pulse = max(0.0, 1 - el / ONE_SHOT[st])
             p.setPen(Qt.NoPen)
             p.setBrush(accent)
-            p.drawEllipse(QPointF(cx, cy - ring_r), 2.6 + 2 * pulse, 2.6 + 2 * pulse)
+            dot = (2.6 + 2 * pulse) * min(1.0, self._px / 38)
+            p.drawEllipse(QPointF(cx, cy - ring_r), dot, dot)
         elif st == "apply_detected":
             frac = min(1.0, el / ONE_SHOT[st])
             arc(90, -360 * frac, accent)
