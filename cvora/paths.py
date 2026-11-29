@@ -55,15 +55,27 @@ def tectonic_exe() -> Path | None:
 
 
 def tectonic_cache() -> Path:
+    """LaTeX package cache. Dev: the repo's .cache/tectonic. Installed: a
+    writable copy in the data folder, seeded once from the bundled cache."""
     env = os.environ.get("CVORA_TECTONIC_CACHE")
     if env:
         return Path(env)
-    bundled = app_dir() / "tectonic-cache"
-    if bundled.is_dir():
-        return bundled
     dev = app_dir() / ".cache" / "tectonic"
-    if dev.is_dir():
+    if not getattr(sys, "frozen", False) and dev.is_dir():
         return dev
-    p = data_root() / "tectonic-cache"
-    p.mkdir(parents=True, exist_ok=True)
-    return p
+    target = data_root() / "tectonic-cache"
+    bundled = app_dir() / "tectonic-cache"
+    marker = target / ".seeded"
+    if bundled.is_dir() and not marker.exists():
+        import shutil
+        shutil.copytree(bundled, target, dirs_exist_ok=True)
+        marker.write_text("1", encoding="utf-8")
+    target.mkdir(parents=True, exist_ok=True)
+    return target
+
+
+def extension_dir() -> Path:
+    """Unpacked browser extension: next to CVora.exe when installed, repo folder in dev."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).parent / "extension"
+    return app_dir() / "extension"

@@ -8,8 +8,19 @@ log = logging.getLogger("cvora.secrets")
 SERVICE = "CVora"
 
 
+_ready = False
+
+
 def _kr():
+    global _ready
     import keyring
+    if not _ready:
+        try:
+            from keyring.backends.Windows import WinVaultKeyring
+            keyring.set_keyring(WinVaultKeyring())
+        except Exception as e:  # not on Windows or backend missing: keep keyring's default
+            log.warning("Windows credential backend unavailable: %s", e.__class__.__name__)
+        _ready = True
     return keyring
 
 

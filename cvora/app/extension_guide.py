@@ -9,7 +9,7 @@ from .widgets import hbox, label
 
 
 def extension_dir():
-    return paths.app_dir() / "extension"
+    return paths.extension_dir()
 
 
 class ExtensionGuide(QDialog):

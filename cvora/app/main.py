@@ -264,4 +264,11 @@ class App:
 
 
 def main() -> int:
+    if "--selftest" in sys.argv:
+        from .selftest import run
+        return run()
+    if "--wipe-data" in sys.argv:
+        from .selftest import wipe
+        return wipe()
+    winsys.hold_app_mutex()
     return App(sys.argv).run()

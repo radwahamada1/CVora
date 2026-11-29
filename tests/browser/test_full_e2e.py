@@ -25,7 +25,9 @@ def test_open_job_click_apply_get_validated_pdf(tmp_path):
     store.save_profile(MasterProfile.model_validate(json.loads((ROOT / "tests/fixtures/profile.json").read_text(encoding="utf-8"))))
     store.set_setting("orb_visible", False)
     store.set_setting("pairing_token", "full-e2e-token-0001")
-    app = subprocess.Popen([sys.executable, "-m", "cvora", "--background"], cwd=ROOT, env=env)
+    exe = os.environ.get("CVORA_EXE")   # set to an installed CVora.exe to test the shipped build
+    cmd = [exe, "--background"] if exe else [sys.executable, "-m", "cvora", "--background"]
+    app = subprocess.Popen(cmd, cwd=ROOT, env=env)
     try:
         time.sleep(4)
         assert app.poll() is None, "desktop app exited"

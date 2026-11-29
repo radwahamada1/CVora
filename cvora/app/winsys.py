@@ -65,3 +65,16 @@ def set_app_user_model_id() -> None:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("CVora.Desktop")
     except Exception:
         pass
+
+
+_MUTEX = None
+
+
+def hold_app_mutex() -> None:
+    """Named mutex the installer checks (AppMutex) so it never replaces files in use."""
+    global _MUTEX
+    try:
+        import ctypes
+        _MUTEX = ctypes.windll.kernel32.CreateMutexW(None, False, "CVoraAppMutex")
+    except Exception:
+        pass
