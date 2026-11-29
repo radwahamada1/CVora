@@ -21,7 +21,7 @@ STATE_TEXT = {
 }
 ANIMATED = {"extracting", "analyzing", "generating", "compiling"}
 ONE_SHOT = {"job_detected": 0.9, "apply_detected": 0.45, "ready": 1.1, "error": 0.6}
-SIZES = {"small": 56, "medium": 68, "large": 84}
+SIZES = {"small": 40, "medium": 50, "large": 64}
 
 
 def mark_path() -> tuple[QPainterPath, QPointF, QPointF]:
