@@ -1,0 +1,48 @@
+{
+  "personal": {"full_name": "Maya Haddad", "headline": "Data Engineer", "email": "maya.haddad@example.com",
+    "phone": "+1 555 0100", "location": "Toronto, ON",
+    "links": [{"label": "LinkedIn", "url": "https://www.linkedin.com/in/maya-example"},
+              {"label": "GitHub", "url": "https://github.com/maya-example"}]},
+  "summary": "Data engineer who builds reliable batch and streaming pipelines.",
+  "skills": [
+    {"id": "sk1", "name": "Python", "category": "Languages"},
+    {"id": "sk2", "name": "SQL", "category": "Languages"},
+    {"id": "sk3", "name": "Java", "category": "Languages"},
+    {"id": "sk4", "name": "Apache Airflow", "category": "Data"},
+    {"id": "sk5", "name": "Spark", "category": "Data"},
+    {"id": "sk6", "name": "PostgreSQL", "category": "Data"},
+    {"id": "sk7", "name": "Docker", "category": "Infrastructure"},
+    {"id": "sk8", "name": "k8s", "category": "Infrastructure"},
+    {"id": "sk9", "name": "AWS", "category": "Infrastructure"},
+    {"id": "sk10", "name": "Tableau", "category": "Analytics"}
+  ],
+  "experience": [
+    {"id": "e1", "title": "Data Engineer", "company": "Northwind Analytics", "location": "Toronto, ON",
+     "start": "2021-06", "end": null, "skills": ["Python", "Airflow", "Spark", "AWS", "PostgreSQL", "k8s"],
+     "bullets": [
+       {"id": "e1b1", "text": "Built 40+ Airflow DAGs moving 2 TB/day from 15 sources into the AWS data lake."},
+       {"id": "e1b2", "text": "Cut nightly batch runtime from 6 hours to 90 minutes by rewriting jobs in Spark."},
+       {"id": "e1b3", "text": "Deployed pipeline services on k8s with Docker, reducing failed runs by 35%."},
+       {"id": "e1b4", "text": "Organised the team's quarterly hack day and internal tech talks."}
+     ]},
+    {"id": "e2", "title": "Junior Data Analyst", "company": "Contoso Retail", "location": "Montreal, QC",
+     "start": "2019-01", "end": "2021-05", "skills": ["SQL", "Tableau", "Python"],
+     "bullets": [
+       {"id": "e2b1", "text": "Wrote SQL reports on PostgreSQL for 12 regional managers."},
+       {"id": "e2b2", "text": "Designed Tableau dashboards tracking weekly sales & inventory (100% adoption in ops)."}
+     ]}
+  ],
+  "projects": [
+    {"id": "p1", "name": "OpenTransit Feed Validator", "role": "Creator", "url": "https://github.com/maya-example/otv",
+     "technologies": ["Python", "Docker"], "bullets": [{"id": "p1b1", "text": "Open-source validator for GTFS transit feeds used by 3 city agencies."}]},
+    {"id": "p2", "name": "Recipe Blog", "technologies": ["WordPress"],
+     "bullets": [{"id": "p2b1", "text": "Personal food blog with 200 monthly readers."}]}
+  ],
+  "education": [
+    {"id": "ed1", "institution": "University of Waterloo", "degree": "Bachelor of Science", "field": "Computer Science",
+     "start": "2014-09", "end": "2018-05", "details": []}
+  ],
+  "certifications": [{"id": "c1", "name": "AWS Certified Data Engineer - Associate", "issuer": "Amazon Web Services", "date": "2023-04"}],
+  "achievements": [{"id": "a1", "text": "Speaker at PyData Toronto 2023 on pipeline testing."}],
+  "languages": [{"id": "l1", "name": "English", "level": "Fluent"}, {"id": "l2", "name": "Arabic", "level": "Native"}]
+}
