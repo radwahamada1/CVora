@@ -93,8 +93,16 @@ def _targets():
     return json.loads(urllib.request.urlopen(f"http://127.0.0.1:{CDP_PORT}/json", timeout=5).read())
 
 
+def port_busy(port: int = BRIDGE_PORT) -> bool:
+    import socket
+    with socket.socket() as sk:
+        return sk.connect_ex(("127.0.0.1", port)) == 0
+
+
 @pytest.fixture(scope="module")
 def env():
+    if port_busy():
+        pytest.skip("port 47821 is in use (CVora is running); quit CVora to run browser tests")
     yield from start_env()
 
 

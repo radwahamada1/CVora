@@ -23,6 +23,7 @@ DEFAULTS = {
     "detection_paused": False,
     "orb_visible": True,
     "orb_size": "medium",
+    "orb_glow": True,
     "orb_pos": None,
     "allow_latex_downloads": True,
     "ai_provider": "offline",

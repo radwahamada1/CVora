@@ -8,7 +8,8 @@ import math
 import time
 
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QColor, QCursor, QGuiApplication, QPainter, QPainterPath, QPen
+from PySide6.QtGui import (QAction, QColor, QCursor, QGuiApplication, QPainter, QPainterPath, QPen, QPixmap,
+                           QRadialGradient)
 from PySide6.QtWidgets import QApplication, QLabel, QMenu, QVBoxLayout, QWidget
 
 from .theme import C
@@ -21,7 +22,11 @@ STATE_TEXT = {
 }
 ANIMATED = {"extracting", "analyzing", "generating", "compiling"}
 ONE_SHOT = {"job_detected": 0.9, "apply_detected": 0.45, "ready": 1.1, "error": 0.6}
-SIZES = {"small": 40, "medium": 50, "large": 64}
+SIZES = {"small": 30, "medium": 38, "large": 48}
+BREATH_IDLE_S = 4.6      # one slow breath while waiting
+BREATH_BUSY_S = 2.2      # quicker while working
+GLOW_FPS_MS = 66         # check ~15 times a second; repaint only when the cached frame changes
+BREATH_FRAMES = 32       # a waiting breath is pre-rendered once into this many frames
 
 
 def mark_path() -> tuple[QPainterPath, QPointF, QPointF]:
@@ -98,6 +103,9 @@ class Orb(QWidget):
         self._drag_off: QPoint | None = None
         self._dragging = False
         self._timer = QTimer(self, interval=33, timeout=self._tick)
+        self.glow = True
+        self._frames: dict = {}       # (state, px, dpr, frame) -> QPixmap
+        self._last_frame = None
         self.bubble = OrbBubble()
         self.set_size(size)
         self._path, self._tick_a, self._tick_b = mark_path()
@@ -106,9 +114,37 @@ class Orb(QWidget):
 
     # ------------------------------------------------------------- public API
     def set_size(self, size: str):
-        self._px = SIZES.get(size, 68)
-        self.setFixedSize(QSize(self._px + 8, self._px + 8))
+        self._px = SIZES.get(size, SIZES["medium"])
+        self._pad = max(10, round(self._px * 0.42))   # room for the glow around the orb
+        self._frames = {}
+        self.setFixedSize(QSize(self._px + 2 * self._pad, self._px + 2 * self._pad))
         self.update()
+
+    def set_glow(self, on: bool):
+        self.glow = bool(on)
+        self._update_timer()
+        self.update()
+
+    def _one_shot_running(self) -> bool:
+        return self.state in ONE_SHOT and time.monotonic() - self._t0 <= ONE_SHOT[self.state]
+
+    def _update_timer(self):
+        """Run the timer only while something moves: a working state, a one-shot
+        pulse, or the breathing glow while the orb is on screen."""
+        fast = self.state in ANIMATED or self._one_shot_running()
+        breathe = self.glow and self.isVisible()
+        if fast or breathe:
+            self._timer.setInterval(33 if fast else GLOW_FPS_MS)
+            if not self._timer.isActive():
+                self._timer.start()
+        else:
+            self._timer.stop()
+
+    def showEvent(self, e):
+        self._update_timer()
+
+    def hideEvent(self, e):
+        self._timer.stop()
 
     def set_state(self, state: str, detail: str = "", progress: float | None = None):
         changed = state != self.state
@@ -116,11 +152,7 @@ class Orb(QWidget):
         self.setToolTip(f"{STATE_TEXT.get(state, state)}" + (f"\n{detail}" if detail else ""))
         if changed:
             self._t0 = time.monotonic()
-        if state in ANIMATED or state in ONE_SHOT:
-            if not self._timer.isActive():
-                self._timer.start()
-        else:
-            self._timer.stop()
+        self._update_timer()
         self.update()
 
     def notify(self, title: str, body: str = "", seconds: float = 7.0):
@@ -146,14 +178,55 @@ class Orb(QWidget):
         return any(s.availableGeometry().contains(r) for s in QGuiApplication.screens())
 
     # ------------------------------------------------------------- animation
+    def _steady(self) -> bool:
+        """Nothing moves except the breath, so pre-rendered frames can be used."""
+        return self.glow and self.state not in ANIMATED and not self._one_shot_running()
+
+    def _frame_index(self) -> int:
+        return int(time.monotonic() % BREATH_IDLE_S / BREATH_IDLE_S * BREATH_FRAMES) % BREATH_FRAMES
+
     def _tick(self):
-        el = time.monotonic() - self._t0
-        if self.state in ONE_SHOT and el > ONE_SHOT[self.state]:
-            self._timer.stop()
+        if self.state in ONE_SHOT and not self._one_shot_running():
+            self._update_timer()   # pulse finished: drop to the slow glow rate (or stop)
+        if self._steady():
+            f = (self.state, self._frame_index())
+            if f == self._last_frame:
+                return            # same cached frame as on screen: no repaint at all
+            self._last_frame = f
         self.update()
 
+    def _glow_color(self) -> QColor:
+        return QColor(C["success"] if self.state == "ready" else C["danger"] if self.state == "error" else C["accent"])
+
+    def _breath(self) -> float:
+        """0..1, eased, from a wall clock so the breath never jumps between states."""
+        if self._steady():   # quantised so it matches the cached frames exactly
+            return 0.5 - 0.5 * math.cos(2 * math.pi * self._frame_index() / BREATH_FRAMES)
+        period = BREATH_BUSY_S if self.state in ANIMATED else BREATH_IDLE_S
+        return 0.5 - 0.5 * math.cos(2 * math.pi * (time.monotonic() % period) / period)
+
     def paintEvent(self, e):
+        if self._steady():
+            dpr = self.devicePixelRatioF()
+            key = (self.state, self._px, dpr, self._frame_index())
+            pm = self._frames.get(key)
+            if pm is None:
+                pm = QPixmap(round(self.width() * dpr), round(self.height() * dpr))
+                pm.setDevicePixelRatio(dpr)
+                pm.fill(Qt.transparent)
+                pp = QPainter(pm)
+                self._draw(pp)
+                pp.end()
+                if len(self._frames) > 4 * BREATH_FRAMES:
+                    self._frames.clear()
+                self._frames[key] = pm
+            p = QPainter(self)
+            p.drawPixmap(0, 0, pm)
+            return
         p = QPainter(self)
+        self._draw(p)
+
+    def _draw(self, p: QPainter):
         p.setRenderHint(QPainter.Antialiasing)
         el = time.monotonic() - self._t0
         w = self.width()
@@ -162,9 +235,34 @@ class Orb(QWidget):
         if self.state == "error" and el < ONE_SHOT["error"]:
             dx = math.sin(el * 40) * 3 * (1 - el / ONE_SHOT["error"])
         cx += dx
-        r_body = self._px / 2 - 3
+        r_body = self._px / 2 - 2
+        glow = 0.0
+        if self.glow:
+            b = self._breath()
+            glow = (0.7 + 0.3 * b) if self.state in ANIMATED else (0.55 + 0.45 * b)
+            # soft ambient halo in the state colour; fades to nothing at the widget edge
+            gc = self._glow_color()
+            R = self._px / 2 + self._pad * 0.95
+            g = QRadialGradient(QPointF(cx, cy), R)
+            inner = r_body / R
+            for stop, a in ((inner * 0.98, 0.0), (inner, 0.95), (inner + (1 - inner) * 0.3, 0.5),
+                            ((inner + 1) / 2, 0.22), (1.0, 0.0)):
+                c = QColor(gc)
+                c.setAlphaF(max(0.0, min(1.0, a * glow)))
+                g.setColorAt(stop, c)
+            p.setPen(Qt.NoPen)
+            p.setBrush(g)
+            p.drawEllipse(QPointF(cx, cy), R, R)
+        # body: lit softly from within when the glow is on, flat charcoal otherwise
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(C["bg"]))
+        if glow:
+            body = QRadialGradient(QPointF(cx, cy - r_body * 0.3), r_body * 1.25)
+            lit = QColor(C["bg"]).lighter(int(118 + 30 * glow))
+            body.setColorAt(0.0, lit)
+            body.setColorAt(1.0, QColor(C["bg"]))
+            p.setBrush(body)
+        else:
+            p.setBrush(QColor(C["bg"]))
         p.drawEllipse(QPointF(cx, cy), r_body, r_body)
 
         ring_r = self._px / 2
@@ -182,9 +280,25 @@ class Orb(QWidget):
         st = self.state
         tick_color = accent
         c_alpha = 255
-        if st in ("idle", "paused"):
-            ring(faint, 1.5)
+        if glow:
+            accent = QColor(C["accent"]).lighter(175)   # progress arcs read as the tube's hot core
+            faint = QColor(0, 0, 0, 0)                   # no grey track over the neon
+            # neon tube: soft outer bloom, saturated tube, hot near-white core
+            gc = self._glow_color()
+            p.setBrush(Qt.NoBrush)
+            for width, a in ((8.0, 0.22), (4.5, 0.5), (2.6, 0.9)):
+                c = QColor(gc)
+                c.setAlphaF(min(1.0, a * glow))
+                p.setPen(QPen(c, width))
+                p.drawEllipse(rect)
+            core = QColor(gc).lighter(165)
+            core.setAlphaF(min(1.0, 0.6 + 0.4 * glow))
+            p.setPen(QPen(core, 1.2))
             p.drawEllipse(rect)
+        if st in ("idle", "paused"):
+            if not glow:
+                ring(faint, 1.5)
+                p.drawEllipse(rect)
         elif st == "job_detected":
             ring(faint, 1.5)
             p.drawEllipse(rect)
@@ -224,11 +338,21 @@ class Orb(QWidget):
         p.save()
         p.translate(cx - 50 * s, cy - 50 * s)
         p.scale(s, s)
+        if glow:  # the mark looks lit from within: a soft, wider stroke under each line
+            for width, a in ((22, 0.22), (14, 0.45)):
+                halo = QColor(tick_color)
+                halo.setAlphaF(min(1.0, a * glow))
+                p.setPen(QPen(halo, width, Qt.SolidLine, Qt.RoundCap))
+                p.drawLine(self._tick_a, self._tick_b)
+            soft = QColor(244, 243, 239)
+            soft.setAlphaF(0.18 * glow * c_alpha / 255)
+            p.setPen(QPen(soft, 15, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            p.drawPath(self._path)
         pen = QPen(QColor(244, 243, 239, c_alpha), 8, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
         p.setPen(pen)
         p.setBrush(Qt.NoBrush)
         p.drawPath(self._path)
-        tp = QPen(tick_color, 8, Qt.SolidLine, Qt.RoundCap)
+        tp = QPen(QColor(tick_color).lighter(135) if glow else tick_color, 8, Qt.SolidLine, Qt.RoundCap)
         if st == "generating":
             length = math.hypot(self._tick_b.x() - self._tick_a.x(), self._tick_b.y() - self._tick_a.y()) / 8
             frac = (el % 1.6) / 1.6

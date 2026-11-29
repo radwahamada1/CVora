@@ -115,6 +115,8 @@ class SettingsPage(QWidget):
         for k in ("small", "medium", "large"):
             self.orb_size.addItem(k.title(), k)
         self.orb_size.currentIndexChanged.connect(lambda i: ctl.set_setting("orb_size", self.orb_size.itemData(i)))
+        self.orb_glow = QCheckBox("Soft breathing glow around the orb")
+        self.orb_glow.toggled.connect(lambda v: ctl.set_setting("orb_glow", v))
         self.startup = QCheckBox("Launch CVora when I sign in to Windows")
         self.startup.toggled.connect(self._startup_toggled)
         self.minimized = QCheckBox("Start in the background (orb and tray only)")
@@ -124,7 +126,8 @@ class SettingsPage(QWidget):
         self.orb_size.setMaximumWidth(220)
         df = QFormLayout()
         df.addRow("Orb size", self.orb_size)
-        root.addWidget(card(label("Desktop", "H2"), self.orb_vis, df, self.startup, self.minimized, self.hotkey))
+        root.addWidget(card(label("Desktop", "H2"), self.orb_vis, df, self.orb_glow, self.startup, self.minimized,
+                            self.hotkey))
 
         # ---------------------------------------------------------------- privacy
         open_data = QPushButton("Open data folder")
@@ -163,6 +166,7 @@ class SettingsPage(QWidget):
         self.latex_dl.setChecked(bool(c.setting("allow_latex_downloads")))
         self.orb_vis.setChecked(bool(c.setting("orb_visible")))
         self.orb_size.setCurrentIndex(max(0, self.orb_size.findData(c.setting("orb_size"))))
+        self.orb_glow.setChecked(bool(c.setting("orb_glow")))
         self.startup.setChecked(winsys.get_launch_at_startup())
         self.minimized.setChecked(bool(c.setting("start_minimized")))
         self.hotkey.setChecked(bool(c.setting("hotkey_enabled")))

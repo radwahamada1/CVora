@@ -125,6 +125,7 @@ class App:
         self.ctl = ctl = Controller()
         self.dashboard = Dashboard(ctl)
         self.orb = Orb(ctl.setting("orb_size"))
+        self.orb.set_glow(bool(ctl.setting("orb_glow")))
         self.orb.restore_position(ctl.setting("orb_pos"))
         self.orb.clicked.connect(self._orb_clicked)
         self.orb.moved.connect(lambda p: ctl.set_setting("orb_pos", {"x": p.x(), "y": p.y()}))
@@ -237,6 +238,8 @@ class App:
             self.act_orb.blockSignals(True)
             self.act_orb.setChecked(bool(c.setting("orb_visible")))
             self.act_orb.blockSignals(False)
+        elif key == "orb_glow":
+            self.orb.set_glow(bool(c.setting("orb_glow")))
         elif key == "orb_size":
             self.orb.set_size(c.setting("orb_size"))
             self.orb.ensure_on_screen()

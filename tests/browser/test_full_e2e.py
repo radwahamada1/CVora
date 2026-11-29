@@ -10,12 +10,14 @@ from pathlib import Path
 
 import pytest
 
-from test_extension_e2e import EDGE, ROOT, open_page, start_env, trusted_click
+from test_extension_e2e import EDGE, ROOT, open_page, port_busy, start_env, trusted_click
 
 pytestmark = [pytest.mark.browser, pytest.mark.slow, pytest.mark.skipif(not EDGE.exists(), reason="Edge not installed")]
 
 
 def test_open_job_click_apply_get_validated_pdf(tmp_path):
+    if port_busy():
+        pytest.skip("port 47821 is in use (CVora is running); quit CVora to run this test")
     home = tmp_path / "home"
     env = dict(os.environ, CVORA_HOME=str(home), CVORA_TECTONIC_CACHE=str(ROOT / ".cache" / "tectonic"))
     os.environ["CVORA_HOME"] = str(home)
