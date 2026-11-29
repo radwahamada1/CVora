@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "CVora bridge spike",
+  "version": "0.0.1",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA27MjPbd+HbXwO5kHCwjrN7zDoAkwHp7fgwZZgc2ghq6wBrs8xfwvt9HbfgmXnRBWLfAhWdOwP30zIep9s8iscgYUq9omZ13RuD5mCNNzvz+PsCvkEr42t918aF7Q7WRJpN9DCj0z4V0PqzGlKxQwbj7qscAwGUlSdv+/AJQVkI7qAeNU16+p+V8gSJTf98nTXzjzKnjaotU4aFMLUxcvQit5Eg3OakA966cMj3MwdG1C8kn11U/3JecuvL+bmkC5yW9PD0CHDYTzYeJUamw+DVk7x+j1D3R85jOy9oV10+EZhlgnFaWDhznIT0zIVuKzIJvRBXOkIK1KvH59eQF1wwIDAQAB",
+  "background": {"service_worker": "sw.js"},
+  "host_permissions": ["http://127.0.0.1:47821/*"],
+  "content_scripts": [{"matches": ["http://127.0.0.1:47821/fixture*"], "js": ["cs.js"], "run_at": "document_idle"}]
+}

@@ -1,0 +1,16 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.7in]{geometry}
+\usepackage{fontspec}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\setmainfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\pagestyle{empty}
+\titleformat{\section}{\large\bfseries}{}{0em}{}[\titlerule]
+\begin{document}
+{\LARGE\bfseries Jane Example}\ jane@example.com \textbullet{} \href{https://example.com}{example.com}
+\section{Experience}
+\textbf{Engineer} \hfill 2021 -- 2024\ Acme \& Co.\ -- 100\% \$ \#1 \_x\_
+\begin{itemize}[leftmargin=*,nosep]\item Built things with C++ and Python.\end{itemize}
+\end{document}
