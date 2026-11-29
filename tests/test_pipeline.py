@@ -104,3 +104,18 @@ def test_old_database_is_migrated(tmp_path):
     Store(db)
     cols = {r[1] for r in sqlite3.connect(db).execute("PRAGMA table_info(resumes)")}
     assert "overrides_json" in cols
+
+
+
+def test_delete_everything_leaves_nothing(store, profile, linkedin_posting):
+    import sqlite3
+    store.save_profile(profile)
+    store.set_setting("pairing_token", "secret-token")
+    res = Pipeline(store, provider=None).run(linkedin_posting)
+    pdf = Path(store.get_resume(res.resume_id)["pdf_path"])
+    assert pdf.exists()
+    store.delete_everything()
+    assert store.get_profile() == (None, 0) and store.history() == [] and store.get_setting("pairing_token") is None
+    assert not pdf.exists()
+    raw = store.path.read_bytes()
+    assert b"Maya Haddad" not in raw and b"Northwind" not in raw and b"secret-token" not in raw

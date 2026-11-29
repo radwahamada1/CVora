@@ -119,7 +119,7 @@ class AnthropicProvider:
     def test(self) -> tuple[bool, str]:
         """Checks the key and model access without generating tokens (no cost)."""
         try:
-            m = self.client.models.retrieve(self.model)
+            m = self.client.with_options(timeout=10.0, max_retries=0).models.retrieve(self.model)
             return True, f"Connected. {getattr(m, 'display_name', self.model)} is available."
         except anthropic.AuthenticationError:
             return False, "The API key was rejected."

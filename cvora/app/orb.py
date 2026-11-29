@@ -273,15 +273,21 @@ class Orb(QWidget):
             self.bubble.hide()
 
 
-def clamp_to_screens(pos: QPoint, size: QSize) -> QPoint:
-    """Nearest position fully inside some screen's available area."""
-    screens = QGuiApplication.screens()
-    best, best_d = None, None
-    for s in screens:
-        g = s.availableGeometry()
-        x = min(max(pos.x(), g.left()), g.right() - size.width())
-        y = min(max(pos.y(), g.top()), g.bottom() - size.height())
-        d = (x - pos.x()) ** 2 + (y - pos.y()) ** 2
+def clamp_rect(x: int, y: int, w: int, h: int, screens: list[tuple[int, int, int, int]]) -> tuple[int, int]:
+    """Nearest top-left (x, y) that keeps a w*h window fully inside one of the
+    screens, each given as (left, top, width, height) of its available area."""
+    best, best_d = (x, y), None
+    for sl, st, sw, sh in screens:
+        nx = min(max(x, sl), sl + sw - w)
+        ny = min(max(y, st), st + sh - h)
+        d = (nx - x) ** 2 + (ny - y) ** 2
         if best_d is None or d < best_d:
-            best, best_d = QPoint(x, y), d
-    return best or pos
+            best, best_d = (nx, ny), d
+    return best
+
+
+def clamp_to_screens(pos: QPoint, size: QSize) -> QPoint:
+    rects = [(g.left(), g.top(), g.width(), g.height())
+             for g in (s.availableGeometry() for s in QGuiApplication.screens())]
+    x, y = clamp_rect(pos.x(), pos.y(), size.width(), size.height(), rects)
+    return QPoint(x, y)

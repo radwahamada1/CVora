@@ -199,10 +199,21 @@ class Store:
     def delete_everything(self) -> None:
         """Remove all user data: profile, jobs, resumes, cache, usage, generated files."""
         with self._conn() as c:
-            for t in ("resumes", "jobs", "profile_history", "profile", "ai_cache", "ai_usage"):
+            for t in ("resumes", "jobs", "profile_history", "profile", "ai_cache", "ai_usage", "settings"):
                 c.execute(f"DELETE FROM {t}")
+        c = sqlite3.connect(self.path, timeout=10)
+        try:  # rewrite the file so deleted rows can't be recovered from it
+            c.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            c.execute("VACUUM")
+        finally:
+            c.close()
         shutil.rmtree(paths.resumes_dir(), ignore_errors=True)
         paths.resumes_dir()
+        for f in paths.logs_dir().glob("cvora.log*"):
+            try:
+                f.write_text("", encoding="utf-8")   # the open log handler keeps the file; empty it
+            except OSError:
+                pass
 
     @property
     def cache(self):

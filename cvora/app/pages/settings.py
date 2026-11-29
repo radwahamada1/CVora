@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QUrl, Qt
+import threading
+
+from PySide6.QtCore import QUrl, Qt, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QFormLayout, QLineEdit, QMessageBox, QPushButton,
                                QRadioButton, QVBoxLayout, QWidget)
@@ -20,9 +22,12 @@ DATA_FLOW = {
 
 
 class SettingsPage(QWidget):
+    tested = Signal(bool, str)
+
     def __init__(self, ctl):
         super().__init__()
         self.ctl = ctl
+        self.tested.connect(self._tested)
         inner = QWidget()
         root = QVBoxLayout(inner)
         root.setContentsMargins(32, 28, 32, 28)
@@ -255,9 +260,14 @@ class SettingsPage(QWidget):
         if p is None or not hasattr(p, "test"):
             self.ai_status.setText(self.ctl.provider_error or "Save an API key first.")
             return
-        self.ai_status.setText("Testing…")
-        QGuiApplication.processEvents()
-        ok, msg = p.test()
+        self.ai_status.setText("Testing\u2026")
+        self.ai_status.setStyleSheet(f"color:{C['text-2']}")
+        self.ai_status.setVisible(True)
+        self.test_b.setEnabled(False)
+        threading.Thread(target=lambda: self.tested.emit(*p.test()), name="cvora-test", daemon=True).start()
+
+    def _tested(self, ok: bool, msg: str):
+        self.test_b.setEnabled(True)
         self.ai_status.setText(msg)
         self.ai_status.setVisible(True)
         self.ai_status.setStyleSheet(f"color:{C['success'] if ok else C['danger']}")

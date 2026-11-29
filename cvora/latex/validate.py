@@ -20,7 +20,12 @@ class ValidationReport(BaseModel):
 
 def _squash(t: str) -> str:
     t = t.replace("­", "").replace("-\n", "").replace("ﬁ", "fi").replace("ﬂ", "fl")
-    return re.sub(r"[^a-z0-9]+", "", t.lower())
+    return re.sub(r"[\W_]+", "", t.lower())   # letters and digits of any script
+
+
+def missing_glyphs(compile_log: str) -> list[str]:
+    """Characters the font could not print (TeX drops them silently)."""
+    return sorted(set(re.findall(r"Missing character: There is no (.)", compile_log or "")))
 
 
 def pdf_text(pdf: Path) -> tuple[int, str]:
@@ -37,8 +42,13 @@ def pdf_text(pdf: Path) -> tuple[int, str]:
         doc.close()
 
 
-def validate(pdf: Path, doc: ResumeDocument, max_pages: int = 2) -> ValidationReport:
+def validate(pdf: Path, doc: ResumeDocument, max_pages: int = 2, compile_log: str = "") -> ValidationReport:
     issues, warnings = [], []
+    lost = missing_glyphs(compile_log)
+    if lost:
+        sample = "".join(lost[:12])
+        issues.append(f"{len(lost)} character(s) can't be printed with the resume font ({sample}). Text in Arabic and "
+                      "other non-Latin scripts isn't supported in resume PDFs yet; write those entries in English.")
     if not pdf.exists() or pdf.stat().st_size < 1000:
         return ValidationReport(ok=False, pages=0, chars=0, issues=["PDF file is missing or empty"])
     try:

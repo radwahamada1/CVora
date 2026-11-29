@@ -42,3 +42,17 @@ def test_nasty_text_compiles_and_reads_back_literally(tmp_path):
     for frag in ("100% & $5 #1 under_score {braces}", r"\input{secret}", "Zoë O'Brien-Núñez", "São Paulo"):
         assert frag in flat, frag
     assert validate(pdf, doc).ok
+
+
+
+@pytest.mark.slow
+def test_unprintable_script_is_reported_not_silently_dropped(tmp_path):
+    doc = ResumeDocument(personal=Personal(full_name="رضوى حمادة", email="r@example.com"),
+                         experience=[ResumeEntry(id="e", heading="Data Engineer", subheading="Contoso",
+                                                 bullets=[ResumeBullet(id="b", text="Built pipelines")])])
+    pdf = tmp_path / "ar.pdf"
+    res = compile_tex(render(doc), pdf)
+    rep = validate(pdf, doc, compile_log=res.log)
+    assert not rep.ok
+    assert any("can't be printed" in i for i in rep.issues)
+    assert any("name is not readable" in i for i in rep.issues)   # unicode-aware probe catches the loss too

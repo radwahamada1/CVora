@@ -169,11 +169,11 @@ class Pipeline:
                                  tex_path=str(tex_path))
         progress("compiling", "Building the PDF")
         try:
-            compile_tex(tex_source, pdf_path, allow_network=self.allow_network_latex,
-                        cancel_check=lambda: cancel.cancelled)
+            compiled = compile_tex(tex_source, pdf_path, allow_network=self.allow_network_latex,
+                                   cancel_check=lambda: cancel.cancelled)
         except CompileError as e:
             raise RuntimeError(f"PDF build failed: {e}") from e
-        report = validate(pdf_path, doc)
+        report = validate(pdf_path, doc, compile_log=compiled.log)
         status = "ready" if report.ok else "failed"
         self.store.update_resume(rid, pdf_path=str(pdf_path), validation_json=report.model_dump_json(),
                                  status=status, error=None if report.ok else "; ".join(report.issues))
