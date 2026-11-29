@@ -129,3 +129,24 @@ def test_cost_estimate():
         input_tokens, output_tokens, cache_read_input_tokens, cache_creation_input_tokens = 1_000_000, 100_000, 0, 0
     assert estimate_cost("claude-opus-5-5", U) == 6.0
     assert estimate_cost("claude-haiku-5-5", U) == 0.15
+
+
+def test_ai_import_masks_contact_and_drops_invented(mock, provider):
+    text = ("Lina Farah\nProduct Analyst | Beirut, Lebanon\nlina@example.com | +961 70 000 000 | linkedin.com/in/lina-example\n"
+            "Experience\nProduct Analyst | Contoso | Beirut\nJan 2022 - Present\n- Ran A/B tests on checkout flow\n"
+            "Skills\nSQL, Python, Amplitude\n")
+    ai = {"full_name": "Lina Farah", "headline": "Product Analyst", "location": "Beirut, Lebanon", "summary": "",
+          "skills": [{"skill_id": "Tools", "label": "SQL"}, {"skill_id": "Tools", "label": "Tableau"}],
+          "experience": [{"title": "Product Analyst", "organization": "Contoso", "location": "Beirut", "start": "Jan 2022",
+                          "end": "Present", "points": ["Ran A/B tests on checkout flow", "Grew revenue 40% single-handedly"],
+                          "tools": []}],
+          "projects": [], "education": [], "certifications": [], "achievements": [], "languages": []}
+    mock.replies.append(mock.message(ai))
+    prof, notes = tasks.import_profile(provider, text)
+    sent = json.dumps(mock.requests[0]["body"])
+    assert "lina@example.com" not in sent and "+961" not in sent and "lina-example" not in sent
+    assert prof.personal.email == "lina@example.com"          # filled in locally
+    assert [s.name for s in prof.skills] == ["SQL"]           # Tableau not in the file
+    assert [b.text for b in prof.experience[0].bullets] == ["Ran A/B tests on checkout flow"]
+    assert prof.experience[0].start == "2022-01" and prof.experience[0].end is None
+    assert any("Left out" in n for n in notes)

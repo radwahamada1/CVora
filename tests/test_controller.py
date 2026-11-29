@@ -8,9 +8,7 @@ pytestmark = pytest.mark.slow
 
 
 @pytest.fixture
-def ctl(store, profile):
-    from PySide6.QtCore import QCoreApplication
-    QCoreApplication.instance() or QCoreApplication([])
+def ctl(store, profile, qapp):
     from cvora.app.controller import Controller
     store.save_profile(profile)
     return Controller(store)

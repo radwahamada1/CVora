@@ -85,3 +85,79 @@ class AITailorDraft(BaseModel):
             experience=[DraftEntry(id=e.id, include=e.include, bullets=bullets(e)) for e in self.experience],
             projects=[DraftEntry(id=e.id, include=e.include, bullets=bullets(e)) for e in self.projects],
             provider=provider)
+
+
+class AIImportEntry(BaseModel):
+    title: str
+    organization: str
+    location: str
+    start: str | None
+    end: str | None
+    points: list[str]
+    tools: list[str]
+
+
+class AIImportedProfile(BaseModel):
+    """Resume text -> structured facts. Contact details are filled in locally."""
+    full_name: str
+    headline: str
+    location: str
+    summary: str
+    skills: list[AISkillLabel]           # skill_id holds the category, label the skill name
+    experience: list[AIImportEntry]
+    projects: list[AIImportEntry]
+    education: list[AIImportEntry]       # title=degree, organization=institution, tools=[field]
+    certifications: list[AIImportEntry]  # title=name, organization=issuer, start=date
+    achievements: list[str]
+    languages: list[AISkillLabel]        # skill_id=language, label=level
+
+    def to_internal(self, contact: dict):
+        import uuid
+        from ..core.importer import _to_ym
+        from ..core.models import MasterProfile
+
+        def nid(p):
+            return f"{p}{uuid.uuid4().hex[:6]}"
+
+        def ym(v):
+            return _to_ym(v) if v else None
+
+        def entries(items, prefix, kind):
+            out = []
+            for it in items:
+                eid = nid(prefix)
+                pts = [{"id": f"{eid}b{i}", "text": t.strip()[:600]} for i, t in enumerate(it.points) if t.strip()]
+                if kind == "experience":
+                    out.append({"id": eid, "title": it.title[:140] or "Role", "company": it.organization[:140] or "Company",
+                                "location": it.location[:120], "start": ym(it.start), "end": ym(it.end),
+                                "skills": [t[:60] for t in it.tools][:20], "bullets": pts})
+                elif kind == "projects":
+                    out.append({"id": eid, "name": it.title[:140] or "Project", "role": it.organization[:120], "url": "",
+                                "start": ym(it.start), "end": ym(it.end), "technologies": [t[:60] for t in it.tools][:20],
+                                "bullets": pts})
+                else:
+                    out.append({"id": eid, "institution": it.organization[:160] or "Institution", "degree": it.title[:160],
+                                "field": (it.tools[0] if it.tools else "")[:160], "location": it.location[:120],
+                                "start": ym(it.start), "end": ym(it.end), "details": pts})
+            return out
+
+        seen, skills = set(), []
+        for s in self.skills:
+            if s.label.strip() and s.label.lower() not in seen:
+                seen.add(s.label.lower())
+                skills.append({"id": nid("sk"), "name": s.label.strip()[:80], "category": s.skill_id.strip()[:60]})
+        data = {"personal": {"full_name": (self.full_name.strip() or contact.get("full_name") or "Your Name")[:120],
+                             "headline": self.headline[:160],
+                             "location": (self.location or contact.get("location", ""))[:120],
+                             "email": contact.get("email", ""), "phone": contact.get("phone", ""),
+                             "links": contact.get("links", [])},
+                "summary": self.summary[:1200], "skills": skills,
+                "experience": entries(self.experience, "e", "experience"),
+                "projects": entries(self.projects, "p", "projects"),
+                "education": entries(self.education, "ed", "education"),
+                "certifications": [{"id": nid("c"), "name": c.title[:160], "issuer": c.organization[:120],
+                                    "date": ym(c.start)} for c in self.certifications if c.title.strip()],
+                "achievements": [{"id": nid("a"), "text": a.strip()[:400]} for a in self.achievements if a.strip()],
+                "languages": [{"id": nid("l"), "name": l.skill_id.strip()[:60], "level": l.label.strip()[:60]}
+                              for l in self.languages if l.skill_id.strip()]}
+        return MasterProfile.model_validate(data)

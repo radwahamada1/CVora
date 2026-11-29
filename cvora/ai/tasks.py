@@ -80,3 +80,29 @@ def tailor(provider: AIProvider | None, profile: MasterProfile, posting: JobPost
                  prompts.tailor_user(profile, posting, analysis, report), TailorDraft, options,
                  {"profile": profile, "analysis": analysis, "report": report, "posting": posting},
                  cache, usage_log)
+
+
+def import_profile(provider: AIProvider | None, text: str, options: CallOptions | None = None,
+                   usage_log=None):
+    """Resume text -> (draft MasterProfile, notes). Contact details never leave
+    the device: they are parsed locally and masked in the text sent to the AI."""
+    from ..core.importer import EMAIL, PHONE, URL, ground_profile, parse_heuristic
+    from ..core.models import MasterProfile
+    options = options or CallOptions()
+    local = parse_heuristic(text)
+    if provider is None:
+        return local, ["Imported with CVora's built-in reader. Check every section before saving."]
+    masked = URL.sub("[link]", PHONE.sub("[phone]", EMAIL.sub("[email]", text)))
+    contact = local.personal.model_dump()
+    try:
+        obj, usage = provider.generate("import_profile", prompts.IMPORT_SYSTEM, prompts.import_user(masked),
+                                       MasterProfile, options, {"text": masked, "contact": contact})
+        if usage_log:
+            usage_log("import_profile", usage)
+    except AIError as e:
+        return local, [f"AI import unavailable ({e}); used the built-in reader. Check every section before saving."]
+    grounded, dropped = ground_profile(obj, text)
+    notes = ["Imported with AI. Check every section before saving."]
+    if dropped:
+        notes.append(f"Left out {len(dropped)} item(s) not found in your file: " + "; ".join(dropped[:5]))
+    return grounded, notes

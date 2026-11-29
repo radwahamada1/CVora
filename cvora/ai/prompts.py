@@ -62,3 +62,15 @@ def tailor_user(profile: MasterProfile, posting: JobPosting, analysis: JobAnalys
             f"</requirements>\n\n<matched>\n{json.dumps(matched, ensure_ascii=False)}\n</matched>\n"
             f"<gaps>\n{json.dumps(gaps, ensure_ascii=False)}\n</gaps>\n\n"
             f"<job_posting>\n{posting.title} at {posting.company}\n{posting.description[:12000]}\n</job_posting>")
+
+
+IMPORT_SYSTEM = """You convert the text of a person's resume into structured data for their profile.
+
+Copy facts exactly as written. Do not add, infer, embellish or reword anything: no new skills, numbers,
+employers, titles or dates. Keep each bullet point's wording. If something is not in the text, leave it
+empty. Contact details have been replaced with placeholders; ignore them.
+Dates: write them as they appear (for example "Jun 2021", "2019", "Present")."""
+
+
+def import_user(text: str) -> str:
+    return f"<resume_text>\n{text}\n</resume_text>"

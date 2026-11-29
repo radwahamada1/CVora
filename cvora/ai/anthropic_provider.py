@@ -12,9 +12,9 @@ from typing import Any
 
 import anthropic
 
-from ..core.models import JobAnalysis, TailorDraft
+from ..core.models import JobAnalysis, MasterProfile, TailorDraft
 from .base import AIError, CallOptions, Cancelled, Usage
-from .schemas import AIJobAnalysis, AITailorDraft
+from .schemas import AIImportedProfile, AIJobAnalysis, AITailorDraft
 
 log = logging.getLogger("cvora.ai.anthropic")
 
@@ -46,7 +46,8 @@ class AnthropicProvider:
 
     # ------------------------------------------------------------------ calls
     def generate(self, task, system, user, schema, options: CallOptions, context=None):
-        ai_schema = {JobAnalysis: AIJobAnalysis, TailorDraft: AITailorDraft}.get(schema)
+        ai_schema = {JobAnalysis: AIJobAnalysis, TailorDraft: AITailorDraft,
+                     MasterProfile: AIImportedProfile}.get(schema)
         if ai_schema is None:
             raise ValueError(f"unsupported schema {schema}")
         if options.cancel_check():
@@ -94,7 +95,15 @@ class AnthropicProvider:
         parsed = getattr(resp, "parsed_output", None)
         if parsed is None:
             raise AIError("the response didn't match the expected format")
-        out = parsed.to_internal() if ai_schema is AIJobAnalysis else parsed.to_internal(self.name)
+        if ai_schema is AIJobAnalysis:
+            out = parsed.to_internal()
+        elif ai_schema is AIImportedProfile:
+            try:
+                out = parsed.to_internal((context or {}).get("contact", {}))
+            except ValueError as e:
+                raise AIError("the extracted profile wasn't valid") from e
+        else:
+            out = parsed.to_internal(self.name)
         return out, usage
 
     @staticmethod

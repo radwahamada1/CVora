@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -7,6 +8,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 FIX = ROOT / "tests" / "fixtures"
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
 @pytest.fixture(autouse=True)
@@ -34,3 +36,13 @@ def linkedin_posting():
 def store(isolated_home):
     from cvora.storage.db import Store
     return Store()
+
+
+@pytest.fixture(scope="session")
+def qapp():
+    """One QApplication for the whole session (a QCoreApplication would crash widget tests)."""
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    from cvora.app import theme
+    theme.apply(app)
+    return app

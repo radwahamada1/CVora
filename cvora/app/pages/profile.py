@@ -7,8 +7,10 @@ import re
 import uuid
 
 from pydantic import ValidationError
+import threading
+
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QFormLayout, QHBoxLayout, QLineEdit, QListWidget, QMessageBox, QPlainTextEdit,
+from PySide6.QtWidgets import (QFileDialog, QFormLayout, QHBoxLayout, QLineEdit, QListWidget, QMessageBox, QPlainTextEdit,
                                QPushButton, QTabWidget, QVBoxLayout, QWidget)
 
 from ...core.models import MasterProfile
@@ -177,10 +179,13 @@ DATE_PH = "YYYY-MM"
 
 
 class ProfilePage(QWidget):
+    imported = Signal(object, object, str)   # profile | None, notes, error
+
     def __init__(self, ctl):
         super().__init__()
         self.ctl = ctl
         self.dirty = False
+        self.imported.connect(self._import_done)
         root = QVBoxLayout(self)
         root.setContentsMargins(32, 28, 32, 20)
         root.setSpacing(10)
@@ -190,6 +195,10 @@ class ProfilePage(QWidget):
         self.revert_b = QPushButton("Discard changes")
         self.revert_b.clicked.connect(self.load)
         self.import_slot = QHBoxLayout()
+        self.import_b = QPushButton("Import resume…")
+        self.import_b.setToolTip("Read an existing resume (PDF, DOCX or TXT) into the editor for you to review")
+        self.import_b.clicked.connect(self._import)
+        self.import_slot.addWidget(self.import_b)
         root.addLayout(hbox(label("Master Resume", "H1"), None, self.import_slot, self.revert_b, self.save_b))
         root.addWidget(label("Your verified facts. Every tailored resume is built only from what's here, and CVora "
                              "never edits it on its own. Dates use YYYY-MM; leave End empty for a current role.",
@@ -275,10 +284,16 @@ class ProfilePage(QWidget):
             self.msg.setStyleSheet(f"color:{C['warning']}")
 
     def load(self):
+        prof = self.ctl.profile()
+        self.load_dict(prof.model_dump() if prof else copy.deepcopy(EMPTY))
+        self.dirty = False
+        self.msg.setText("" if prof else "Start by importing your existing resume, or fill in your details.")
+        self.msg.setStyleSheet(f"color:{C['text-2']}")
+
+    def load_dict(self, d: dict, base: dict | None = None):
         self._loading = True
         prof = self.ctl.profile()
-        d = prof.model_dump() if prof else copy.deepcopy(EMPTY)
-        self._base = d
+        self._base = base or (prof.model_dump() if prof else copy.deepcopy(EMPTY))
         for k, e in self.p_in.items():
             e.setText(d["personal"].get(k) or "")
         self.links.setPlainText("\n".join(f"{l['label']} | {l['url']}" for l in d["personal"]["links"]))
@@ -296,9 +311,58 @@ class ProfilePage(QWidget):
         self.languages.setPlainText("\n".join(f"{l['name']} | {l['level']}" if l["level"] else l["name"]
                                               for l in d["languages"]))
         self._loading = False
-        self.dirty = False
-        self.msg.setText("" if prof else "Start by filling in your details, or import an existing resume.")
+
+    # ---------------------------------------------------------------- import
+    def _import(self):
+        if self.dirty and QMessageBox.question(self, "Import resume", "Replace your unsaved changes with the imported "
+                                               "resume?") != QMessageBox.Yes:
+            return
+        path, _ = QFileDialog.getOpenFileName(self, "Import your resume", "", "Resumes (*.pdf *.docx *.txt)")
+        if not path:
+            return
+        provider = self.ctl.provider
+        prov_name = self.ctl.setting("ai_provider")
+        if provider is not None and provider.sends_data_externally:
+            if not (self.ctl.setting("ai_consent") or {}).get(prov_name):
+                r = QMessageBox.question(self, "Use AI to read your resume?",
+                                         "AI reads resumes more accurately. CVora would send the resume text to the AI "
+                                         "provider with your email, phone and links removed. Use AI for this import?",
+                                         QMessageBox.Yes | QMessageBox.No)
+                if r == QMessageBox.Yes:
+                    self.ctl.give_consent(prov_name)
+                else:
+                    provider = None
+        self.import_b.setEnabled(False)
+        self.msg.setText("Reading your resume…")
         self.msg.setStyleSheet(f"color:{C['text-2']}")
+
+        def work():
+            from ...ai import tasks
+            from ...core.importer import ImportError_, read_text
+            try:
+                text = read_text(path)
+                prof, notes = tasks.import_profile(provider, text, usage_log=self.ctl.store.log_usage)
+                self.imported.emit(prof, notes, "")
+            except ImportError_ as e:
+                self.imported.emit(None, [], str(e))
+            except Exception as e:  # never crash the UI on a strange file
+                import logging
+                logging.getLogger("cvora.import").exception("import failed")
+                self.imported.emit(None, [], f"That file couldn't be read ({e.__class__.__name__}).")
+
+        threading.Thread(target=work, name="cvora-import", daemon=True).start()
+
+    def _import_done(self, prof, notes, error):
+        self.import_b.setEnabled(True)
+        if error:
+            self.msg.setText(error)
+            self.msg.setStyleSheet(f"color:{C['danger']}")
+            return
+        self.load_dict(prof.model_dump())
+        self.dirty = True
+        self.tabs.setCurrentIndex(0)
+        self.msg.setText(" ".join(notes) + " Nothing is saved until you click Save.")
+        self.msg.setStyleSheet(f"color:{C['warning']}")
 
     def collect(self) -> dict:
         base = self._base
