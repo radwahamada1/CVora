@@ -18,7 +18,7 @@ PREAMBLE = r"""\documentclass[10pt,letterpaper]{article}
 \usepackage[hidelinks,pdfusetitle]{hyperref}
 \definecolor{rule}{HTML}{3A3A46}
 \pagestyle{empty}
-renchspacing
+\frenchspacing
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0pt}
 \linespread{1.06}
