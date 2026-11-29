@@ -119,3 +119,23 @@ def test_delete_everything_leaves_nothing(store, profile, linkedin_posting):
     assert not pdf.exists()
     raw = store.path.read_bytes()
     assert b"Maya Haddad" not in raw and b"Northwind" not in raw and b"secret-token" not in raw
+
+
+
+def test_ai_tailoring_failure_is_recorded_for_the_user(store, profile, linkedin_posting):
+    from cvora.ai.base import AIError
+
+    class Flaky:
+        name, model, sends_data_externally = "flaky", "m", False
+
+        def generate(self, task, system, user, schema, options, context=None):
+            if task == "analyze_job":
+                from cvora.core.analyze import analyze
+                return analyze(context["posting"]), Usage(provider="flaky", model="m")
+            raise AIError("the provider is rate-limiting requests")
+
+    store.save_profile(profile)
+    res = Pipeline(store, provider=Flaky()).run(linkedin_posting)
+    assert res.status == "ready"
+    notes = json.loads(store.get_resume(res.resume_id)["notes_json"])
+    assert any("offline tailor" in n and "rate-limiting" in n for n in notes)

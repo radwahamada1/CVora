@@ -17,7 +17,9 @@ DATA_FLOW = {
     "offline": "Nothing leaves your computer. Analysis and tailoring use CVora's built-in rules.",
     "anthropic": ("When CVora tailors a resume it sends Anthropic: the job description, and your Master Resume "
                   "without your name, email, phone number or links. Nothing is sent until you allow it, and only "
-                  "when a resume is being made. Responses are cached on this computer so the same job isn't sent twice."),
+                  "when a resume is being made. Responses are cached on this computer so the same job isn't sent twice. "
+                  "If you import a resume with AI, its text is sent with your email, phone number and links removed "
+                  "(your name stays in the text)."),
 }
 
 

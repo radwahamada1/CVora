@@ -96,7 +96,7 @@ def test_tailor_sends_no_contact_details_and_splits_profile_block(mock, provider
     blocks = body["messages"][0]["content"]
     sent = json.dumps(body)
     assert len(blocks) == 2 and blocks[0]["text"].startswith("<profile>") and blocks[0]["text"].endswith("</profile>")
-    for private in ("maya.haddad@example.com", "+1 555 0100", "Maya Haddad", "linkedin.com/in/maya-example"):
+    for private in ("maya.haddad@example.com", "+1 555 0100", "Maya Haddad", "maya-example"):
         assert private not in sent, private
     assert isinstance(out, TailorDraft) and out.skill_labels == {"sk8": "Kubernetes"} and out.provider == "anthropic"
 
@@ -134,7 +134,7 @@ def test_cost_estimate():
 def test_ai_import_masks_contact_and_drops_invented(mock, provider):
     text = ("Lina Farah\nProduct Analyst | Beirut, Lebanon\nlina@example.com | +961 70 000 000 | linkedin.com/in/lina-example\n"
             "Experience\nProduct Analyst | Contoso | Beirut\nJan 2022 - Present\n- Ran A/B tests on checkout flow\n"
-            "Skills\nSQL, Python, Amplitude\n")
+            "Skills\nSQL, Python, Amplitude\nEducation\nAUB, BSc, Economics\n2014 - 2018\n")
     ai = {"full_name": "Lina Farah", "headline": "Product Analyst", "location": "Beirut, Lebanon", "summary": "",
           "skills": [{"skill_id": "Tools", "label": "SQL"}, {"skill_id": "Tools", "label": "Tableau"}],
           "experience": [{"title": "Product Analyst", "organization": "Contoso", "location": "Beirut", "start": "Jan 2022",
@@ -145,6 +145,7 @@ def test_ai_import_masks_contact_and_drops_invented(mock, provider):
     prof, notes = tasks.import_profile(provider, text)
     sent = json.dumps(mock.requests[0]["body"])
     assert "lina@example.com" not in sent and "+961" not in sent and "lina-example" not in sent
+    assert "2014 - 2018" in sent                               # year ranges are not mistaken for phone numbers
     assert prof.personal.email == "lina@example.com"          # filled in locally
     assert [s.name for s in prof.skills] == ["SQL"]           # Tableau not in the file
     assert [b.text for b in prof.experience[0].bullets] == ["Ran A/B tests on checkout flow"]

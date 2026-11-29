@@ -116,6 +116,7 @@ class Pipeline:
             result = self._produce(rid, job_id, version, profile, draft, set(), progress, cancel)
             result.notes = notes + result.notes
             result.score = report.score
+            self.store.update_resume(rid, notes_json=json.dumps(result.notes))
             return result
         except Cancelled:
             if rid:

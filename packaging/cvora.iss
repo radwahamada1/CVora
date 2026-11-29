@@ -30,7 +30,7 @@ MinVersion=10.0
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
-Name: "startup"; Description: "Launch CVora when I sign in to Windows"; GroupDescription: "Startup:"
+Name: "startup"; Description: "Launch CVora when I sign in to Windows"; GroupDescription: "Startup:"; Flags: unchecked
 
 [Files]
 Source: "..\dist\CVora\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

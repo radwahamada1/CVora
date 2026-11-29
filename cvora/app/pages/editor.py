@@ -117,6 +117,9 @@ class EditorPage(QWidget):
         msg = f"{applied} change(s) applied" + (f", {blocked} blocked by the fact check" if blocked else "")
         if row["status"] == "failed" and row.get("error"):
             msg += f". Last build failed: {row['error']}"
+        notes = json.loads(row.get("notes_json") or "[]")
+        if notes:
+            msg += ". Note: " + "; ".join(notes)
         self.summary.setText(msg + ". Your Master Resume is never changed.")
         for b in (self.apply_btn, self.preview_btn, self.all_btn, self.none_btn):
             b.setVisible(True)

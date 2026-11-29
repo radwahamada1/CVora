@@ -53,7 +53,8 @@ def analyze_user(posting: JobPosting) -> str:
 
 def tailor_user(profile: MasterProfile, posting: JobPosting, analysis: JobAnalysis, report: MatchReport) -> str:
     # Contact details and name are never needed for tailoring, so they never leave the device.
-    prof = profile.model_dump(exclude={"personal": {"full_name", "email", "phone", "links"}})
+    prof = profile.model_dump(exclude={"personal": {"full_name", "email", "phone", "links"},
+                                       "projects": {"__all__": {"url"}}})
     gaps = [i.requirement.text for i in report.items if i.status == "missing"]
     matched = [{"requirement": i.requirement.text, "evidence": [e.source_id for e in i.evidence]}
                for i in report.items if i.status != "missing"]

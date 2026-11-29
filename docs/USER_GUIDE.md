@@ -60,6 +60,7 @@ Right-click it for quick actions. Hide or resize it in *Settings › Desktop*. C
 - API keys are kept in Windows Credential Manager.
 - With AI enabled, CVora sends the job description and your Master Resume **without your name, email, phone
   number or links** to the provider you chose, only while making a resume, and only after you allow it.
+  Importing a resume with AI sends its text with your email, phone number and links removed (your name stays).
 - The extension talks only to CVora on this computer. It reads the job page you have open, keeps no browsing
   history and takes no screenshots. Jobs you only look at are not saved.
 - *Settings › Privacy › Delete all my data* removes everything. Uninstalling CVora asks whether to delete it.

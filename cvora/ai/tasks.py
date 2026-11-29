@@ -86,14 +86,19 @@ def import_profile(provider: AIProvider | None, text: str, options: CallOptions 
                    usage_log=None):
     """Resume text -> (draft MasterProfile, notes). Contact details never leave
     the device: they are parsed locally and masked in the text sent to the AI."""
-    from ..core.importer import EMAIL, PHONE, URL, ground_profile, parse_heuristic
+    from ..core.importer import EMAIL, URL, ground_profile, parse_heuristic
     from ..core.models import MasterProfile
     options = options or CallOptions()
     local = parse_heuristic(text)
     if provider is None:
         return local, ["Imported with CVora's built-in reader. Check every section before saving."]
-    masked = URL.sub("[link]", PHONE.sub("[phone]", EMAIL.sub("[email]", text)))
     contact = local.personal.model_dump()
+    masked = EMAIL.sub("[email]", text)
+    if local.personal.phone:
+        masked = masked.replace(local.personal.phone, "[phone]")
+    for link in local.personal.links:
+        masked = masked.replace(link.url, "[link]")
+    masked = URL.sub("[link]", masked)
     try:
         obj, usage = provider.generate("import_profile", prompts.IMPORT_SYSTEM, prompts.import_user(masked),
                                        MasterProfile, options, {"text": masked, "contact": contact})
