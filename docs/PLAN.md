@@ -48,3 +48,13 @@
 - **Multi-monitor:** only one display is attached here. Placement logic is unit-tested, and real multi-screen checks are left for you.
 - **Real AI calls** need your API key, entered in Settings. Until then, AI rows are tested with the fake provider only.
 - **Tectonic** downloads the TeX packages it needs on its first compile. The installer will ship a pre-seeded cache so that end users can work offline.
+
+## Deviations from this plan (as delivered)
+
+- **OpenAI-compatible provider:** not built. Only Anthropic Claude (official SDK) and the offline provider exist.
+  The provider interface (`cvora/ai/base.py`) is ready for another adapter.
+- **JetBrains Mono:** listed in the brand tokens but not bundled; the app shows no code, so no monospace font ships.
+- **Extension testing:** automated tests run in Edge (Chrome 137+ no longer allows loading unpacked extensions from
+  the command line). Chrome itself has not run the extension yet.
+- **Live sites:** LinkedIn and Indeed blocked automated access, so site adapters are verified on realistic fixtures
+  only. A check in the user's own signed-in browser is the remaining step.
