@@ -60,6 +60,14 @@ class Pipeline:
         self._inflight: set[str] = set()
         self._lock = threading.Lock()
 
+    def recent_ready(self, job_id: str) -> dict | None:
+        """A ready resume for this job made from the current profile within the dedupe window."""
+        _, pver = self.store.get_profile()
+        recent = self.store.list_resumes(job_id)
+        if recent and recent[0]["status"] == "ready" and recent[0]["profile_version"] == pver and                 _age_s(recent[0]["created_at"]) < self.dedupe_seconds:
+            return recent[0]
+        return None
+
     def _opts(self, cancel: CancelToken) -> CallOptions:
         return CallOptions(cancel_check=lambda: cancel.cancelled)
 
@@ -76,11 +84,10 @@ class Pipeline:
             if job_id in self._inflight:
                 return PipelineResult(job_id, None, "duplicate", "Already working on this job")
             if not force:
-                recent = self.store.list_resumes(job_id)
-                if recent and recent[0]["status"] == "ready" and recent[0]["profile_version"] == pver and \
-                        _age_s(recent[0]["created_at"]) < self.dedupe_seconds:
-                    return PipelineResult(job_id, recent[0]["id"], "duplicate",
-                                          "A resume for this job was just made", score=recent[0]["score"])
+                recent = self.recent_ready(job_id)
+                if recent:
+                    return PipelineResult(job_id, recent["id"], "duplicate",
+                                          "A resume for this job was just made", score=recent["score"])
             self._inflight.add(job_id)
         rid = None
         try:
@@ -126,7 +133,8 @@ class Pipeline:
             with self._lock:
                 self._inflight.discard(job_id)
 
-    def rebuild(self, rid: int, rejected: set[str], progress: Progress | None = None) -> PipelineResult:
+    def rebuild(self, rid: int, rejected: set[str], progress: Progress | None = None,
+                overrides: dict[str, str] | None = None) -> PipelineResult:
         """Re-assemble a resume after the user accepts/rejects changes (no AI call)."""
         progress = progress or (lambda s, d: None)
         row = self.store.get_resume(rid)
@@ -135,15 +143,19 @@ class Pipeline:
         if not row or profile is None or draft is None:
             return PipelineResult(row["job_id"] if row else "", rid, "failed", "Nothing to rebuild")
         try:
+            if overrides is None:
+                overrides = json.loads(row.get("overrides_json") or "{}")
             return self._produce(rid, row["job_id"], row["version"], profile, draft, rejected, progress,
-                                 CancelToken())
+                                 CancelToken(), overrides)
         except Exception as e:
             log.exception("rebuild failed")
             progress("error", str(e))
             return PipelineResult(row["job_id"], rid, "failed", str(e))
 
-    def _produce(self, rid, job_id, version, profile, draft, rejected, progress, cancel) -> PipelineResult:
-        changes, doc = tailor_mod.build(profile, draft, rejected)
+    def _produce(self, rid, job_id, version, profile, draft, rejected, progress, cancel,
+                 overrides: dict[str, str] | None = None) -> PipelineResult:
+        overrides = overrides or {}
+        changes, doc = tailor_mod.build(profile, draft, rejected, overrides)
         blocked = [c for c in changes if c.status == "blocked"]
         tex_source = render(doc)
         folder = paths.resumes_dir() / job_id
@@ -153,6 +165,7 @@ class Pipeline:
         tex_path.write_text(tex_source, encoding="utf-8")
         self.store.update_resume(rid, changes_json=json.dumps([c.model_dump() for c in changes]),
                                  rejected_json=json.dumps(sorted(rejected)), doc_json=doc.model_dump_json(),
+                                 overrides_json=json.dumps(overrides),
                                  tex_path=str(tex_path))
         progress("compiling", "Building the PDF")
         try:

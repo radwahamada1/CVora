@@ -106,3 +106,13 @@ def test_skill_relabel_only_for_the_same_skill(profile):
     assert "rename_skill:sk1" not in by                          # no-op ignored
     names = [n for _, ns in doc.skills for n in ns]
     assert "Kubernetes" in names and "k8s" not in names and "Kafka" not in names and "Docker" in names
+
+
+def test_user_edits_win_but_concerns_stay_visible(profile):
+    d = TailorDraft(experience=[DraftEntry(id="e1", bullets=[DraftBullet(
+        text="Deployed pipeline services on Kubernetes with Docker, reducing failed runs by 35%.", source_ids=["e1b3"])])])
+    edit = "Deployed pipeline services on Kubernetes with Docker, cutting failed runs by 40%."
+    changes, doc = build(profile, d, overrides={"rewrite_bullet:e1b3": edit})
+    ch = next(c for c in changes if c.id == "rewrite_bullet:e1b3")
+    assert ch.edited and ch.status == "accepted" and any("numbers" in v for v in ch.violations)
+    assert doc.experience[0].bullets[0].text == edit

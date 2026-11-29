@@ -38,9 +38,13 @@ def fmt_range(start: str | None, end: str | None, current_if_open: bool = True) 
     return e
 
 
-def build(profile: MasterProfile, draft: TailorDraft | None,
-          rejected: set[str] | None = None) -> tuple[list[Change], ResumeDocument]:
+def build(profile: MasterProfile, draft: TailorDraft | None, rejected: set[str] | None = None,
+          overrides: dict[str, str] | None = None) -> tuple[list[Change], ResumeDocument]:
+    """`overrides` maps a change id to text the user wrote. The user is the
+    authority on their own facts, so edited text is used even if the fact check
+    raises concerns; the concerns stay visible as warnings."""
     rejected = rejected or set()
+    overrides = {k: v.strip() for k, v in (overrides or {}).items() if v and v.strip()}
     ctx = FactContext(profile)
     changes: list[Change] = []
 
@@ -54,14 +58,17 @@ def build(profile: MasterProfile, draft: TailorDraft | None,
 
     # ---- summary
     summary = profile.summary
-    if draft.summary:
-        viol = check(draft.summary.text, draft.summary.source_ids, ctx, is_summary=True)
+    if draft.summary or "summary:summary" in overrides:
+        edited = "summary:summary" in overrides
+        text = overrides.get("summary:summary") or draft.summary.text
+        srcs = draft.summary.source_ids if draft.summary else ["summary"]
+        viol = check(text, srcs, ctx, is_summary=True)
         ch = add(Change(id="summary:summary", kind="summary", target="summary", before=profile.summary,
-                        after=draft.summary.text, reason=draft.summary.reason,
-                        source_ids=draft.summary.source_ids,
-                        status="blocked" if viol else "accepted", violations=viol))
+                        after=text, reason=draft.summary.reason if draft.summary else "Edited by you",
+                        source_ids=srcs, status="blocked" if viol and not edited else "accepted",
+                        violations=viol, edited=edited))
         if ch.status == "accepted":
-            summary = draft.summary.text
+            summary = text
 
     # ---- skills
     by_id = {s.id: s for s in profile.skills}
@@ -98,7 +105,7 @@ def build(profile: MasterProfile, draft: TailorDraft | None,
     d_exp = {d.id: d for d in draft.experience}
     exp_entries = []
     for e in profile.experience:
-        bullets = _tailor_bullets(e.id, e.bullets, d_exp.get(e.id), ctx, add)
+        bullets = _tailor_bullets(e.id, e.bullets, d_exp.get(e.id), ctx, add, overrides)
         exp_entries.append(ResumeEntry(id=e.id, heading=e.title, subheading=e.company, location=e.location,
                                        dates=fmt_range(e.start, e.end), bullets=bullets))
 
@@ -123,7 +130,7 @@ def build(profile: MasterProfile, draft: TailorDraft | None,
                             reason="Not relevant to this job; left out to keep the resume focused"))
             if ch.status == "accepted":
                 continue
-        bullets = _tailor_bullets(pid, p.bullets, d, ctx, add)
+        bullets = _tailor_bullets(pid, p.bullets, d, ctx, add, overrides)
         sub = p.role
         if p.technologies:
             sub = (sub + " — " if sub else "") + ", ".join(p.technologies)
@@ -145,7 +152,8 @@ def build(profile: MasterProfile, draft: TailorDraft | None,
     return changes, doc
 
 
-def _tailor_bullets(entry_id, originals, d, ctx, add) -> list[ResumeBullet]:
+def _tailor_bullets(entry_id, originals, d, ctx, add, overrides=None) -> list[ResumeBullet]:
+    overrides = overrides or {}
     orig = [ResumeBullet(id=b.id, text=b.text) for b in originals]
     if not d or not d.bullets:
         return orig
@@ -159,17 +167,19 @@ def _tailor_bullets(entry_id, originals, d, ctx, add) -> list[ResumeBullet]:
         if any(b.id == target for b in out):
             cid += f"#{n}"
         before = by_id[first].text if first else ""
-        if first and db.text.strip() == before.strip():
+        edited = cid in overrides
+        text = overrides.get(cid, db.text)
+        if first and text.strip() == before.strip():
             if first not in used:
                 out.append(ResumeBullet(id=first, text=before))
                 used.add(first)
             continue
-        viol = check(db.text, db.source_ids, ctx, entry_id=entry_id)
-        ch = add(Change(id=cid, kind="rewrite_bullet", target=target, before=before, after=db.text,
-                        reason=db.reason, source_ids=db.source_ids,
-                        status="blocked" if viol else "accepted", violations=viol))
+        viol = check(text, db.source_ids, ctx, entry_id=entry_id)
+        ch = add(Change(id=cid, kind="rewrite_bullet", target=target, before=before, after=text,
+                        reason="Edited by you" if edited else db.reason, source_ids=db.source_ids,
+                        status="blocked" if viol and not edited else "accepted", violations=viol, edited=edited))
         if ch.status == "accepted":
-            out.append(ResumeBullet(id=target, text=db.text))
+            out.append(ResumeBullet(id=target, text=text))
             used.update(s for s in db.source_ids if s in by_id)
         elif first and first not in used:
             out.append(ResumeBullet(id=first, text=before))

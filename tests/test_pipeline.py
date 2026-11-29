@@ -89,3 +89,18 @@ def test_prompt_injection_cannot_reach_the_pdf(store, profile):
     calls = HijackedProvider.calls
     Pipeline(store, provider=HijackedProvider()).run(posting, force=True)  # cached: no new AI calls
     assert HijackedProvider.calls == calls
+
+
+def test_old_database_is_migrated(tmp_path):
+    import sqlite3
+    from cvora.storage.db import Store
+    db = tmp_path / "old.db"
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE resumes (id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL, version INTEGER NOT NULL, "
+              "created_at TEXT NOT NULL, profile_version INTEGER, score INTEGER, provider TEXT, match_json TEXT, draft_json TEXT, "
+              "changes_json TEXT, rejected_json TEXT DEFAULT '[]', doc_json TEXT, tex_path TEXT, pdf_path TEXT, "
+              "validation_json TEXT, status TEXT NOT NULL, error TEXT)")
+    c.commit(); c.close()
+    Store(db)
+    cols = {r[1] for r in sqlite3.connect(db).execute("PRAGMA table_info(resumes)")}
+    assert "overrides_json" in cols

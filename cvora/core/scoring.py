@@ -43,7 +43,15 @@ class ProfileIndex:
         return self.skill_evidence.get(canon, [])
 
     def evidence(self, ids: list[str], limit: int = 3) -> list[Evidence]:
-        return [Evidence(source_id=i, text=self.sources[i][:200]) for i in ids[:limit]]
+        seen, out = set(), []
+        for i in ids:
+            if i in seen:
+                continue
+            seen.add(i)
+            out.append(Evidence(source_id=i, text=self.profile.describe(i)[:200]))
+            if len(out) >= limit:
+                break
+        return out
 
     def total_years(self, today: date | None = None) -> float:
         today = today or date.today()

@@ -22,7 +22,8 @@ CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, url TEXT, source TEXT, tit
 CREATE TABLE IF NOT EXISTS resumes (id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL REFERENCES jobs(id),
     version INTEGER NOT NULL, created_at TEXT NOT NULL, profile_version INTEGER, score INTEGER, provider TEXT,
     match_json TEXT, draft_json TEXT, changes_json TEXT, rejected_json TEXT DEFAULT '[]', doc_json TEXT,
-    tex_path TEXT, pdf_path TEXT, validation_json TEXT, status TEXT NOT NULL, error TEXT);
+    tex_path TEXT, pdf_path TEXT, validation_json TEXT, status TEXT NOT NULL, error TEXT,
+    overrides_json TEXT DEFAULT '{}');
 CREATE INDEX IF NOT EXISTS resumes_job ON resumes(job_id);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS ai_cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, created_at TEXT NOT NULL);
@@ -37,6 +38,13 @@ class Store:
         self._lock = threading.Lock()
         with self._conn() as c:
             c.executescript(SCHEMA)
+            self._migrate(c)
+
+    @staticmethod
+    def _migrate(c) -> None:
+        cols = {r["name"] for r in c.execute("PRAGMA table_info(resumes)")}
+        if "overrides_json" not in cols:
+            c.execute("ALTER TABLE resumes ADD COLUMN overrides_json TEXT DEFAULT '{}'")
 
     @contextmanager
     def _conn(self):

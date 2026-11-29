@@ -162,6 +162,44 @@ class MasterProfile(BaseModel):
         for lang in self.languages:
             yield lang.id, f"{lang.name} {lang.level}"
 
+    def describe(self, source_id: str) -> str:
+        """Human-readable label for a citable entry (used in reports and the UI)."""
+        if source_id == "summary":
+            return "Your summary"
+        if source_id == "headline":
+            return f"Headline: {self.personal.headline}"
+        for s in self.skills:
+            if s.id == source_id:
+                return f"Skill: {s.name}"
+        for e in self.experience:
+            if e.id == source_id:
+                return f"{e.title}, {e.company}" + (f" (tools: {', '.join(e.skills)})" if e.skills else "")
+            for b in e.bullets:
+                if b.id == source_id:
+                    return b.text
+        for p in self.projects:
+            if p.id == source_id:
+                return f"Project: {p.name}" + (f" ({', '.join(p.technologies)})" if p.technologies else "")
+            for b in p.bullets:
+                if b.id == source_id:
+                    return b.text
+        for ed in self.education:
+            if ed.id == source_id:
+                return ", ".join(x for x in (ed.degree, ed.field, ed.institution) if x)
+            for b in ed.details:
+                if b.id == source_id:
+                    return b.text
+        for c in self.certifications:
+            if c.id == source_id:
+                return f"Certification: {c.name}"
+        for a in self.achievements:
+            if a.id == source_id:
+                return a.text
+        for lang in self.languages:
+            if lang.id == source_id:
+                return f"Language: {lang.name}"
+        return source_id
+
     def source_map(self) -> dict[str, str]:
         return dict(self.iter_sources())
 
@@ -298,6 +336,7 @@ class Change(BaseModel):
     source_ids: list[str] = Field(default_factory=list)
     status: Literal["accepted", "rejected", "blocked"] = "accepted"
     violations: list[str] = Field(default_factory=list)
+    edited: bool = False      # the user rewrote this text themselves
 
 
 class ResumeBullet(BaseModel):
