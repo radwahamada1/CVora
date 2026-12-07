@@ -24,6 +24,7 @@ DEFAULTS = {
     "orb_visible": True,
     "orb_size": "medium",
     "orb_glow": True,
+    "theme": "system",
     "orb_pos": None,
     "allow_latex_downloads": True,
     "ai_provider": "offline",

@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QGridLayout, QHeaderView, QPushButton, QTableWidg
 
 from ...pipeline import load_report
 from ..theme import C
-from ..widgets import Bar, ScoreRing, badge, card, clear_layout, hbox, label, score_color, scroll_page
+from ..widgets import SOURCE_NAMES, Bar, ScoreRing, badge, card, clear_layout, hbox, label, score_color, scroll_page
 from .home import _esc
 
 
@@ -96,7 +96,7 @@ class AnalysisPage(QWidget):
             return
         p = job["posting"]
         self.title.setText(p.title or "Untitled job")
-        bits = [x for x in (p.company, p.location, p.employment_type, p.source.title()) if x]
+        bits = [x for x in (p.company, p.location, p.employment_type, SOURCE_NAMES.get(p.source, p.source.title())) if x]
         self.meta.setText(" · ".join(bits))
         resumes = self.ctl.store.list_resumes(job_id)
         report = load_report(resumes[0]) if resumes else None

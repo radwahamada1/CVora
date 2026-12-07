@@ -1,160 +1,206 @@
+"""Home: one clear status card that says what to do next, quick actions, and
+recent resumes."""
 from __future__ import annotations
 
+from datetime import datetime
+
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout, QWidget
 
 from ..orb import STATE_TEXT
 from ..theme import C
-from ..widgets import badge, card, clear_layout, hbox, label, score_color, scroll_page
+from ..widgets import (Tile, button, card, clear_layout, hbox, icon_label, label, pill, score_tone, scroll_page)
+
+BUSY = {"apply_detected", "extracting", "analyzing", "generating", "compiling"}
+
+
+def _esc(s: str) -> str:
+    return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def setup_steps(ctl) -> list[tuple[str, bool]]:
+    return [("Save your Master Resume", ctl.profile() is not None),
+            ("Connect the browser extension", bool(ctl.store.get_setting("extension_seen")) or ctl.bridge_connected())]
 
 
 class HomePage(QWidget):
-    open_job = Signal(str)          # job_id
-    go = Signal(str)                # page key
+    open_job = Signal(str)       # job id -> resume workspace
+    go = Signal(str)             # page key
     add_job = Signal()
+    start_setup = Signal()
+    check = Signal()
+    import_resume = Signal()
 
     def __init__(self, ctl):
         super().__init__()
         self.ctl = ctl
         inner = QWidget()
         root = QVBoxLayout(inner)
-        root.setContentsMargins(32, 28, 32, 28)
-        root.setSpacing(18)
-        root.addWidget(label("Home", "H1"))
+        root.setContentsMargins(40, 32, 40, 32)
+        root.setSpacing(20)
+        self.greeting = label("", "H1")
+        root.addWidget(self.greeting)
 
-        self.setup_box = QVBoxLayout()
-        root.addLayout(self.setup_box)
+        self.hero = QFrame()
+        self.hero.setObjectName("Card")
+        hl = QVBoxLayout(self.hero)
+        hl.setContentsMargins(24, 22, 24, 22)
+        hl.setSpacing(10)
+        self.hero_icon = icon_label("spark", 22, C["accent"])
+        self.hero_title = label("", "Hero", wrap=True)
+        self.hero_body = label("", "Secondary", wrap=True)
+        self.hero_steps = QVBoxLayout()
+        self.hero_steps.setSpacing(6)
+        self.hero_primary = button("", kind="Primary")
+        self.hero_primary.clicked.connect(self._hero_action)
+        self.hero_cancel = button("Cancel", kind="Ghost")
+        self.hero_cancel.clicked.connect(ctl.cancel)
+        head = QHBoxLayout()
+        head.setSpacing(12)
+        head.addWidget(self.hero_icon)
+        head.addWidget(self.hero_title, 1)
+        hl.addLayout(head)
+        hl.addWidget(self.hero_body)
+        hl.addLayout(self.hero_steps)
+        hl.addLayout(hbox(self.hero_primary, self.hero_cancel, None))
+        root.addWidget(self.hero)
 
-        # activity
-        self.act_title = label("", "H2")
-        self.act_detail = label("", "Secondary", wrap=True)
-        self.cancel_btn = QPushButton("Cancel")
-        self.cancel_btn.clicked.connect(ctl.cancel)
-        self.open_btn = QPushButton("Review resume")
-        self.open_btn.setObjectName("Primary")
-        self.open_btn.clicked.connect(lambda: self.go.emit("editor"))
-        add = QPushButton("Add a job manually")
-        add.clicked.connect(self.add_job.emit)
-        root.addWidget(card(label("Current activity", "Muted"), self.act_title, self.act_detail,
-                            hbox(self.open_btn, self.cancel_btn, None, add)))
+        actions = QHBoxLayout()
+        actions.setSpacing(12)
+        for icon, title, sub, sig in (("add", "Tailor for a job", "Paste a job description", self.add_job),
+                                      ("import", "Import my resume", "PDF, Word or text file", self.import_resume),
+                                      ("check", "Check CVora", "Make sure everything works", self.check)):
+            actions.addWidget(self._action_tile(icon, title, sub, sig))
+        root.addLayout(actions)
 
-        # status grid
-        grid = QGridLayout()
-        grid.setSpacing(12)
-        self.st_browser = (label("", "H2"), label("", "Secondary", wrap=True))
-        self.st_ai = (label("", "H2"), label("", "Secondary", wrap=True))
-        self.st_profile = (label("", "H2"), label("", "Secondary", wrap=True))
-        b1 = QPushButton("Browser settings")
-        b1.setObjectName("Link")
-        b1.clicked.connect(lambda: self.go.emit("settings"))
-        b2 = QPushButton("AI settings")
-        b2.setObjectName("Link")
-        b2.clicked.connect(lambda: self.go.emit("settings"))
-        b3 = QPushButton("Edit Master Resume")
-        b3.setObjectName("Link")
-        b3.clicked.connect(lambda: self.go.emit("profile"))
-        for i, (title, (h, d), btn) in enumerate((("Browser", self.st_browser, b1), ("AI", self.st_ai, b2),
-                                                 ("Master Resume", self.st_profile, b3))):
-            grid.addWidget(card(label(title, "Muted"), h, d, hbox(btn, None)), 0, i)
-        root.addLayout(grid)
-
-        root.addWidget(label("Recent jobs", "H2"))
+        head = QHBoxLayout()
+        head.addWidget(label("Recent resumes", "H2"))
+        head.addStretch(1)
+        see_all = button("See all", kind="Link")
+        see_all.clicked.connect(lambda: self.go.emit("resumes"))
+        head.addWidget(see_all)
+        root.addLayout(head)
         self.recent = QVBoxLayout()
         self.recent.setSpacing(8)
         root.addLayout(self.recent)
         root.addStretch(1)
-
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.addWidget(scroll_page(inner))
 
-        ctl.state_changed.connect(lambda *_: self.refresh_activity())
+        ctl.state_changed.connect(lambda *_: self.refresh_hero())
         ctl.jobs_changed.connect(self.refresh)
         ctl.profile_changed.connect(self.refresh)
         ctl.bridge_changed.connect(self.refresh)
-        ctl.settings_changed.connect(lambda *_: self.refresh())
         self.refresh()
 
-    def refresh_activity(self):
-        st = self.ctl.state
-        self.act_title.setText(STATE_TEXT.get(st, st))
-        color = {"error": C["danger"], "ready": C["success"]}.get(st, C["text"])
-        self.act_title.setStyleSheet(f"color:{color}")
-        detail = self.ctl.detail if st != "idle" else "Open a job posting and click Apply. CVora takes it from there."
-        self.act_detail.setText(detail)
-        self.cancel_btn.setVisible(self.ctl.busy)
-        self.open_btn.setVisible(st == "ready" and self.ctl.last_resume_id is not None)
+    def _action_tile(self, icon, title, sub, sig) -> QWidget:
+        tile = Tile()
+        inner = QVBoxLayout(tile)
+        inner.setContentsMargins(18, 16, 18, 16)
+        inner.setSpacing(4)
+        inner.addWidget(icon_label(icon, 18, C["accent"]))
+        t = label(title)
+        t.setStyleSheet("font-weight:600; background:transparent;")
+        s = label(sub)
+        s.setStyleSheet(f"color:{C['muted']}; background:transparent;")
+        inner.addWidget(t)
+        inner.addWidget(s)
+        tile.clicked.connect(sig.emit)
+        return tile
 
+    # ---------------------------------------------------------------- hero
+    def _hero_action(self):
+        act = self.hero_primary.property("action")
+        if act == "setup":
+            self.start_setup.emit()
+        elif act == "open" and self.ctl.current_job_id:
+            self.open_job.emit(self.ctl.current_job_id)
+        elif act == "add":
+            self.add_job.emit()
+
+    def refresh_hero(self):
+        ctl = self.ctl
+        steps = setup_steps(ctl)
+        done = sum(1 for _, d in steps if d)
+        clear_layout(self.hero_steps)
+        st = ctl.state
+        self.hero_cancel.setVisible(ctl.busy)
+        if st in BUSY:
+            self._hero("refresh", STATE_TEXT.get(st, st), ctl.detail or "This usually takes a few seconds.", None, None)
+        elif st == "ready" and ctl.current_job_id:
+            self._hero("check", "Your tailored resume is ready",
+                       "Review the changes, check the preview and download the PDF.", "Review resume", "open")
+        elif st == "error":
+            self._hero("warning", "CVora couldn't finish that resume", ctl.detail or "Open it to see what happened.",
+                       "See details", "open")
+        elif done < len(steps):
+            self._hero("spark", f"Let's finish setting up CVora ({done} of {len(steps)} done)",
+                       "CVora needs these before it can tailor resumes when you click Apply.", "Continue setup", "setup")
+            for text, ok in steps:
+                row = hbox(icon_label("check" if ok else "chevron", 13, C["success"] if ok else C["muted"]),
+                           label(text, "Muted" if ok else None), None, spacing=10)
+                self.hero_steps.addLayout(row)
+        else:
+            self._hero("check", "CVora is ready",
+                       "Open a job on LinkedIn or Indeed and click Apply. CVora tailors your resume automatically; "
+                       "the orb glows mint when it's done. For any other site, paste the job here.",
+                       "Tailor for a job", "add")
+
+    def _hero(self, icon, title, body, action_text, action):
+        from ..theme import ICONS
+        self.hero_icon.setText(ICONS[icon])
+        color = {"check": C["success"], "warning": C["danger"]}.get(icon, C["accent"])
+        self.hero_icon.setStyleSheet(self.hero_icon.styleSheet().split("color:")[0] + f"color:{color}; background:transparent;")
+        self.hero_title.setText(title)
+        self.hero_body.setText(body)
+        self.hero_primary.setVisible(bool(action_text))
+        if action_text:
+            self.hero_primary.setText(action_text)
+            self.hero_primary.setProperty("action", action)
+
+    # ---------------------------------------------------------------- recent
     def refresh(self):
-        self.refresh_activity()
         prof = self.ctl.profile()
-        # status
-        if self.ctl.bridge.error:
-            self.st_browser[0].setText("Unavailable")
-            self.st_browser[1].setText(self.ctl.bridge.error)
-        elif self.ctl.bridge_connected():
-            self.st_browser[0].setText("Connected")
-            self.st_browser[1].setText("The CVora extension is talking to the app.")
-        else:
-            self.st_browser[0].setText("Not connected")
-            self.st_browser[1].setText("Install the extension and paste your pairing code.")
-        prov = self.ctl.setting("ai_provider")
-        if self.ctl.provider is None:
-            self.st_ai[0].setText("Offline")
-            self.st_ai[1].setText(self.ctl.provider_error or "Built-in analysis. Nothing leaves your computer.")
-        else:
-            self.st_ai[0].setText(self.ctl.provider.name.title())
-            self.st_ai[1].setText(f"Model {self.ctl.provider.model}")
-        if prof is None:
-            self.st_profile[0].setText("Not set up")
-            self.st_profile[1].setText("Import your resume or start from scratch.")
-        else:
-            n = len(prof.experience) + len(prof.projects)
-            self.st_profile[0].setText(prof.personal.full_name)
-            self.st_profile[1].setText(f"{len(prof.skills)} skills, {n} roles and projects")
-
-        # first-run checklist
-        clear_layout(self.setup_box)
-        steps = [("Create your Master Resume", prof is not None, "profile"),
-                 ("Connect the browser extension", bool(self.ctl.store.get_setting("extension_seen")), "settings"),
-                 ("Choose how AI is used (optional)", prov != "offline" or bool(self.ctl.store.get_setting("ai_reviewed")), "settings")]
-        if not all(done for _, done, _ in steps):
-            rows = [label("Get started", "H2")]
-            for text, done, page in steps:
-                b = QPushButton(("✓  " if done else "○  ") + text)
-                b.setObjectName("Link")
-                b.setStyleSheet(f"color:{C['muted'] if done else C['accent']}; text-align:left;")
-                b.clicked.connect(lambda _=False, p=page: self.go.emit(p))
-                rows.append(b)
-            self.setup_box.addWidget(card(*rows))
-
-        # recent
+        hour = datetime.now().hour
+        part = "morning" if hour < 12 else "afternoon" if hour < 18 else "evening"
+        first = prof.personal.full_name.split()[0] if prof and prof.personal.full_name.strip() else ""
+        self.greeting.setText(f"Good {part}{', ' + first if first else ''}")
+        self.refresh_hero()
         clear_layout(self.recent)
-        hist = self.ctl.store.history(8)
+        hist = [h for h in self.ctl.store.history(5)]
         if not hist:
-            self.recent.addWidget(label("No jobs yet. They appear here when you click Apply on a job page, "
-                                        "or when you add one manually.", "Muted", wrap=True))
+            empty = card(label("No resumes yet", "H2"),
+                         label("When you click Apply on a job, or paste one with Tailor for a job, the tailored resume "
+                               "appears here.", "Muted", wrap=True))
+            self.recent.addWidget(empty)
+            return
         for h in hist:
-            row = QWidget()
-            hl = QHBoxLayout(row)
-            hl.setContentsMargins(14, 10, 14, 10)
-            title = label(f"<b>{_esc(h['title'] or 'Untitled job')}</b> &nbsp;<span style='color:{C['muted']}'>"
-                          f"{_esc(h['company'] or '')}</span>")
-            hl.addWidget(title, 1)
-            if h["score"] is not None:
-                s = label(f"{h['score']}")
-                s.setStyleSheet(f"color:{score_color(h['score'])}; font-weight:600;")
-                s.setToolTip("Match score")
-                hl.addWidget(s)
-            if h["status"]:
-                hl.addWidget(badge(h["status"]))
-            ob = QPushButton("Open")
-            ob.clicked.connect(lambda _=False, j=h["job_id"]: self.open_job.emit(j))
-            hl.addWidget(ob)
-            row.setObjectName("Card")
-            row.setAttribute(Qt.WA_StyledBackground, True)
-            self.recent.addWidget(row)
+            self.recent.addWidget(resume_row(h, self.open_job.emit))
 
 
-def _esc(s: str) -> str:
-    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+def resume_row(h: dict, on_open) -> QWidget:
+    row = QFrame()
+    row.setObjectName("Card")
+    row.setCursor(Qt.PointingHandCursor)
+    hl = QHBoxLayout(row)
+    hl.setContentsMargins(18, 12, 12, 12)
+    hl.setSpacing(12)
+    text = QVBoxLayout()
+    text.setSpacing(2)
+    t = label(f"<b>{_esc(h['title'] or 'Untitled job')}</b>")
+    sub_bits = [x for x in (h.get("company"), (h.get("created_at") or h.get("captured_at") or "")[:10]) if x]
+    text.addWidget(t)
+    text.addWidget(label(" · ".join(sub_bits), "Muted"))
+    hl.addLayout(text, 1)
+    if h.get("score") is not None:
+        hl.addWidget(pill(f"{h['score']} match", score_tone(h["score"])))
+    status = h.get("status")
+    if status and status != "ready":
+        hl.addWidget(pill({"failed": "Failed", "working": "Working", "cancelled": "Cancelled"}.get(status, status),
+                          "danger" if status == "failed" else "muted"))
+    ob = button("Open", kind="Ghost")
+    ob.clicked.connect(lambda _=False, j=h["job_id"]: on_open(j))
+    hl.addWidget(ob)
+    row.mouseReleaseEvent = lambda e, j=h["job_id"]: on_open(j)
+    return row

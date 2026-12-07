@@ -89,6 +89,17 @@ def test_running_app_single_instance_hotkey_and_cancel(qapp, store, profile, mon
         assert pump(qapp, d.isVisible)
         d.hide()
 
+        # light/dark: switching rebuilds the window in the new palette and keeps the page
+        from cvora.app import theme
+        a.dashboard.go("settings")
+        before = a.dashboard
+        a.ctl.set_setting("theme", "light")
+        assert theme.MODE == "light" and theme.C["bg"] == theme.LIGHT["bg"]
+        assert a.dashboard is not before and a.dashboard.current_page() == "settings"
+        a.ctl.set_setting("theme", "dark")
+        assert theme.MODE == "dark" and theme.ORB["bg"] == theme.DARK["bg"]
+        d = a.dashboard
+
         # orb state follows the pipeline; cancel stops a running job
         from cvora.core.extract import parse_html
         post = parse_html((FIX / "linkedin_job.html").read_text(encoding="utf-8"),

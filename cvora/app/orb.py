@@ -12,7 +12,7 @@ from PySide6.QtGui import (QAction, QColor, QCursor, QGuiApplication, QPainter, 
                            QRadialGradient)
 from PySide6.QtWidgets import QApplication, QLabel, QMenu, QVBoxLayout, QWidget
 
-from .theme import C
+from .theme import ORB as C   # the orb keeps its dark look in both app themes
 
 STATE_TEXT = {
     "idle": "CVora is ready", "job_detected": "Job detected", "apply_detected": "Apply detected",

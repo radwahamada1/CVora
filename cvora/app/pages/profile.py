@@ -187,9 +187,9 @@ class ProfilePage(QWidget):
         self.dirty = False
         self.imported.connect(self._import_done)
         root = QVBoxLayout(self)
-        root.setContentsMargins(32, 28, 32, 20)
+        root.setContentsMargins(40, 32, 40, 20)
         root.setSpacing(10)
-        self.save_b = QPushButton("Save Master Resume")
+        self.save_b = QPushButton("Save")
         self.save_b.setObjectName("Primary")
         self.save_b.clicked.connect(self.save)
         self.revert_b = QPushButton("Discard changes")
@@ -199,7 +199,7 @@ class ProfilePage(QWidget):
         self.import_b.setToolTip("Read an existing resume (PDF, DOCX or TXT) into the editor for you to review")
         self.import_b.clicked.connect(self._import)
         self.import_slot.addWidget(self.import_b)
-        root.addLayout(hbox(label("Master Resume", "H1"), None, self.import_slot, self.revert_b, self.save_b))
+        root.addLayout(hbox(label("My profile", "H1"), None, self.import_slot, self.revert_b, self.save_b))
         root.addWidget(label("Your verified facts. Every tailored resume is built only from what's here, and CVora "
                              "never edits it on its own. Dates use YYYY-MM; leave End empty for a current role.",
                              "Secondary", wrap=True))

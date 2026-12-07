@@ -11,7 +11,7 @@ from ... import __version__, paths, secrets_store
 from ...ai.providers import PROVIDERS
 from .. import winsys
 from ..theme import C
-from ..widgets import card, hbox, label, scroll_page
+from ..widgets import Segmented, button, card, hbox, label, scroll_page
 
 DATA_FLOW = {
     "offline": "Nothing leaves your computer. Analysis and tailoring use CVora's built-in rules.",
@@ -25,6 +25,7 @@ DATA_FLOW = {
 
 class SettingsPage(QWidget):
     tested = Signal(bool, str)
+    check_requested = Signal()
 
     def __init__(self, ctl):
         super().__init__()
@@ -34,7 +35,15 @@ class SettingsPage(QWidget):
         root = QVBoxLayout(inner)
         root.setContentsMargins(32, 28, 32, 28)
         root.setSpacing(16)
-        root.addWidget(label("Settings", "H1"))
+        check_b = button("Check CVora", icon="check", tip="Test every part of CVora and see what to fix")
+        check_b.clicked.connect(self.check_requested.emit)
+        root.addLayout(hbox(label("Settings", "H1"), None, check_b))
+
+        # ---------------------------------------------------------------- appearance
+        theme_ctl = Segmented([("system", "System"), ("light", "Light"), ("dark", "Dark")], ctl.setting("theme"))
+        theme_ctl.changed.connect(lambda k: ctl.set_setting("theme", k))
+        root.addWidget(card(label("Appearance", "H2"),
+                            label("System follows your Windows light or dark setting.", "Muted"), hbox(theme_ctl, None)))
 
         # ---------------------------------------------------------------- AI
         self.provider = QComboBox()

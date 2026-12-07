@@ -4,9 +4,11 @@ from __future__ import annotations
 from PySide6.QtCore import QEvent, QObject, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit,
-                               QPlainTextEdit, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
+                               QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 from .theme import C
+
+SOURCE_NAMES = {"linkedin": "LinkedIn", "indeed": "Indeed", "jsonld": "Web", "generic": "Web", "manual": "Added manually"}
 
 
 def label(text: str = "", obj: str | None = None, wrap: bool = False, selectable: bool = False) -> QLabel:
@@ -215,3 +217,107 @@ class ManualJobDialog(QDialog):
     def values(self) -> dict:
         return {"title": self.title.text(), "company": self.company.text(), "location": self.location.text(),
                 "url": self.url.text(), "description": self.desc.toPlainText()}
+
+
+# --------------------------------------------------------------------- modern helpers
+def icon_label(name: str, size: int = 16, color: str | None = None) -> QLabel:
+    from . import theme
+    ICONS, ICON_FONT = theme.ICONS, theme.ICON_FONT
+    lab = QLabel(ICONS.get(name, ""))
+    lab.setObjectName("Icon")
+    lab.setStyleSheet(f"font-family:'{ICON_FONT}'; font-size:{size}px; color:{color or C['text-2']}; background:transparent;")
+    return lab
+
+
+def icon_text(name: str, text: str) -> str:
+    """Button text with a leading icon glyph (needs the icon font as a fallback family)."""
+    from .theme import ICONS
+    return f"{ICONS.get(name, '')}   {text}" if text else ICONS.get(name, "")
+
+
+def button(text: str, icon: str | None = None, kind: str | None = None, tip: str = "") -> QPushButton:
+    from PySide6.QtGui import QFont
+    from . import theme
+    b = QPushButton(icon_text(icon, text) if icon else text)
+    if icon:
+        f = QFont(b.font())
+        f.setFamilies([theme.FONT_FAMILY, theme.ICON_FONT])
+        b.setFont(f)
+    if kind:
+        b.setObjectName(kind)
+    if tip:
+        b.setToolTip(tip)
+    b.setCursor(Qt.PointingHandCursor)
+    return b
+
+
+def pill(text: str, tone: str = "accent") -> QLabel:
+    """Soft rounded status pill: tone is accent | success | warning | danger | muted."""
+    soft = {"accent": "accent-soft", "success": "success-soft", "warning": "warning-soft",
+            "danger": "danger-soft", "muted": "surface-hover"}[tone]
+    fg = {"muted": "text-2"}.get(tone, tone)
+    lab = QLabel(text)
+    lab.setStyleSheet(f"color:{C[fg]}; background:{C[soft]}; border-radius:10px; padding:3px 10px;"
+                      f"font-size:12px; font-weight:600;")
+    lab.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
+    return lab
+
+
+def score_tone(score: int | None) -> str:
+    if score is None:
+        return "muted"
+    return "success" if score >= 75 else "warning" if score >= 50 else "danger"
+
+
+class Segmented(QWidget):
+    """A small segmented control: Segmented([("system","System"),...], current)."""
+    changed = Signal(str)
+
+    def __init__(self, options: list[tuple[str, str]], current: str):
+        super().__init__()
+        self.setObjectName("SegmentBar")
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(3, 3, 3, 3)
+        lay.setSpacing(2)
+        from PySide6.QtWidgets import QButtonGroup
+        self.group = QButtonGroup(self)
+        for key, text in options:
+            b = QPushButton(text)
+            b.setObjectName("Segment")
+            b.setCheckable(True)
+            b.setChecked(key == current)
+            b.setCursor(Qt.PointingHandCursor)
+            b.clicked.connect(lambda _=False, k=key: self.changed.emit(k))
+            self.group.addButton(b)
+            lay.addWidget(b)
+        self.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
+
+
+def section(title: str, subtitle: str = "") -> QWidget:
+    w = QWidget()
+    lay = QVBoxLayout(w)
+    lay.setContentsMargins(0, 6, 0, 0)
+    lay.setSpacing(2)
+    lay.addWidget(label(title, "H2"))
+    if subtitle:
+        lay.addWidget(label(subtitle, "Muted", wrap=True))
+    return w
+
+
+
+class Tile(QFrame):
+    """A clickable card."""
+    clicked = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("Tile")
+        self.setCursor(Qt.PointingHandCursor)
+        self.setAttribute(Qt.WA_Hover, True)
+        self.setStyleSheet(f"#Tile {{ background:{C['surface']}; border:1px solid {C['border']}; border-radius:14px; }}"
+                           f"#Tile:hover {{ border-color:{C['accent']}; }}")
+
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.LeftButton and self.rect().contains(e.position().toPoint()):
+            self.clicked.emit()

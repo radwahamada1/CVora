@@ -117,13 +117,14 @@ class App:
             return 0
         setup_logging()
         log.info("CVora %s starting", __version__)
-        theme.apply(self.qapp)
         from .controller import Controller
         from .dashboard import Dashboard
         from .orb import Orb
 
         self.ctl = ctl = Controller()
+        theme.apply(self.qapp, ctl.setting("theme"))
         self.dashboard = Dashboard(ctl)
+        self._follow_system_theme()
         self.orb = Orb(ctl.setting("orb_size"))
         self.orb.set_glow(bool(ctl.setting("orb_glow")))
         self.orb.restore_position(ctl.setting("orb_pos"))
@@ -157,6 +158,7 @@ class App:
             self.orb.show()
         if not (self.background or ctl.setting("start_minimized")) or ctl.profile() is None:
             self.dashboard.show_and_raise()
+            self.dashboard.maybe_onboard()
         self.qapp.aboutToQuit.connect(self._quit_cleanup)
         return self.qapp.exec()
 
@@ -192,7 +194,7 @@ class App:
 
     def _orb_clicked(self):
         st = self.ctl.state
-        page = {"ready": "preview", "error": "editor", "job_detected": "analysis"}.get(st)
+        page = {"ready": "preview", "error": "editor", "job_detected": "home"}.get(st)
         self.dashboard.show_and_raise(page)
         if st in ("ready", "error", "job_detected"):
             self.ctl.state_changed.emit("idle", "")
@@ -202,7 +204,7 @@ class App:
         paused = self.ctl.setting("detection_paused")
         self.orb.set_state("paused" if paused and state == "idle" else state, detail)
         if state == "job_detected":
-            self._bubble_target = "analysis"
+            self._bubble_target = "home"
             self.orb.notify("Job detected", detail + "\nClick Apply when you're ready, or open CVora.", 5)
 
     def _notify(self, title: str, body: str):
@@ -231,8 +233,36 @@ class App:
         elif box.clickedButton() is offline:
             self.ctl.run_pipeline(posting, offline=True)
 
+    def _follow_system_theme(self):
+        """In System mode, follow Windows when the user switches light/dark."""
+        hints = self.qapp.styleHints()
+        if hasattr(hints, "colorSchemeChanged"):
+            hints.colorSchemeChanged.connect(lambda *_: self.ctl.setting("theme") == "system" and self.rebuild_ui())
+
+    def rebuild_ui(self):
+        """Re-theme by rebuilding the window (every page reads the active palette when built)."""
+        from .dashboard import Dashboard
+        old = self.dashboard
+        page = old.current_page()
+        job = self.ctl.current_job_id
+        visible, geom = old.isVisible(), old.saveGeometry()
+        theme.apply(self.qapp, self.ctl.setting("theme"))
+        self.dashboard = Dashboard(self.ctl)
+        self.dashboard.restoreGeometry(geom)
+        if page == "workspace" and job:
+            self.dashboard.open_job(job)
+        else:
+            self.dashboard.go(page)
+        if visible:
+            self.dashboard.show()
+        old.hide()
+        old.deleteLater()
+
     def _setting_changed(self, key: str):
         c = self.ctl
+        if key == "theme":
+            self.rebuild_ui()
+            return
         if key == "orb_visible":
             self.orb.setVisible(bool(c.setting("orb_visible")))
             self.act_orb.blockSignals(True)
